@@ -15,7 +15,11 @@
           document.documentElement.classList.add("is-unlocked");
         }
         var raw = localStorage.getItem("orbitdeck_progress_v1");
-        if (raw && JSON.parse(raw).darkMode) document.documentElement.classList.add("dark");
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p.darkMode) document.documentElement.classList.add("dark");
+          if (p.themeStyle === "vibrant") document.documentElement.classList.add("theme-vibrant");
+        }
       } catch (e) {}
     })();
   </script>
@@ -26,7 +30,7 @@
   <div id="authGate" class="min-h-screen flex items-center justify-center p-4">
     <div id="authCard" class="surface-card rounded-2xl max-w-sm w-full p-7 sm:p-8 space-y-6 animate-fade">
       <div class="space-y-3 text-center">
-        <img src="./logo.png" alt="OrbitDeck" class="w-12 h-12 rounded-xl object-cover mx-auto border border-subtle" />
+        <img src="./logo.png" alt="OrbitDeck" class="w-14 h-14 object-contain mx-auto" />
         <div class="space-y-1">
           <h1 class="font-serif-editorial text-2xl font-medium tracking-tight">OrbitDeck</h1>
           <p class="text-xs sm:text-sm text-muted">Enter your workspace password to continue.</p>
@@ -69,7 +73,7 @@
         <img
           src="./logo.png"
           alt="OrbitDeck"
-          class="w-8 h-8 rounded-lg object-cover shrink-0 border border-subtle"
+          class="w-8 h-8 object-contain shrink-0"
         />
         <div class="min-w-0">
           <div class="flex items-center gap-2">
@@ -94,6 +98,10 @@
         <button id="navTests" type="button" data-nav="tests" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
           <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
           <span>Tests</span>
+        </button>
+        <button id="navThemes" type="button" data-nav="themes" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+          <span>Themes</span>
         </button>
       </nav>
 
@@ -461,33 +469,20 @@
             </div><!-- /#swipeCardShell -->
           </div><!-- /#swipeDeckWrap -->
 
-          <!-- Deck Controls -->
-          <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-            <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-              <button id="btnPrev" type="button" class="btn-secondary px-4 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
-                <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                <span>Prev</span>
-              </button>
-              <button id="btnFlip" type="button" class="btn-primary px-5 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
-                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                <span>Flip Card</span>
-              </button>
-              <button id="btnNext" type="button" class="btn-secondary px-4 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
-                <span>Next</span>
-                <i data-lucide="chevron-right" class="w-4 h-4"></i>
-              </button>
-            </div>
-
-            <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-              <button id="btnMarkReview" type="button" class="flex-1 sm:flex-none px-4 py-2 rounded-xl font-medium text-sm transition inline-flex items-center justify-center gap-1.5 badge-warning hover:opacity-85">
-                <i data-lucide="repeat" class="w-4 h-4"></i>
-                <span>Needs Review</span>
-              </button>
-              <button id="btnMarkMastered" type="button" class="flex-1 sm:flex-none px-4 py-2 rounded-xl font-medium text-sm transition inline-flex items-center justify-center gap-1.5 badge-success hover:opacity-85">
-                <i data-lucide="check" class="w-4 h-4"></i>
-                <span>Got It</span>
-              </button>
-            </div>
+          <!-- Deck Controls (Centered) -->
+          <div class="flex items-center justify-center gap-2.5 pt-1">
+            <button id="btnPrev" type="button" class="btn-secondary px-4 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              <span>Prev</span>
+            </button>
+            <button id="btnFlip" type="button" class="btn-primary px-5 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Flip Card</span>
+            </button>
+            <button id="btnNext" type="button" class="btn-secondary px-4 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
+              <span>Next</span>
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
           </div>
         </div>
       </div>
@@ -684,6 +679,85 @@
         <div id="resultReviewList" class="space-y-4"></div>
       </div>
 
+    </section>
+
+
+    <!-- ==================== THEMES VIEW ==================== -->
+    <section id="themesView" class="hidden space-y-8 animate-fade">
+      <div class="space-y-1.5 max-w-2xl">
+        <h1 class="font-serif-editorial text-2xl sm:text-3xl font-medium tracking-tight">Themes &amp; Appearance</h1>
+        <p class="text-sm text-muted">Switch between the calm minimalist workspace and the original vibrant gradient look. Your choice is saved automatically.</p>
+      </div>
+
+      <!-- Visual Style Picker -->
+      <div class="space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-subtle">Visual Style</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button id="btnStyleEditorial" type="button" data-theme-style="editorial" class="surface-interactive rounded-2xl overflow-hidden text-left flex flex-col">
+            <!-- Mini Preview -->
+            <div class="h-32 p-4 flex flex-col justify-between border-b border-subtle" style="background-color: #faf9f5;">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color: #d97757;"></span>
+                  <span class="text-[11px] font-semibold" style="color: #191918; font-family: 'Newsreader', serif;">OrbitDeck</span>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px]" style="background-color: #f3f1ea; color: #68655e;">Editorial</span>
+              </div>
+              <div class="rounded-xl p-3 bg-white border" style="border-color: #e6e3da;">
+                <div class="h-1 w-full rounded-full mb-2" style="background-color: #c96a52;"></div>
+                <div class="h-2 w-2/3 rounded" style="background-color: #191918;"></div>
+                <div class="h-1.5 w-1/2 rounded mt-1.5" style="background-color: #d4d0c5;"></div>
+              </div>
+            </div>
+            <div class="p-5 flex items-center justify-between gap-3">
+              <div>
+                <h3 class="font-serif-editorial text-lg font-medium">Minimal Editorial</h3>
+                <p class="text-xs text-muted mt-0.5">Warm alabaster paper, serif typography, and subtle terracotta accents.</p>
+              </div>
+              <span id="badgeStyleEditorial" class="px-2.5 py-1 rounded-lg text-xs font-medium badge-accent shrink-0">Active</span>
+            </div>
+          </button>
+
+          <button id="btnStyleVibrant" type="button" data-theme-style="vibrant" class="surface-interactive rounded-2xl overflow-hidden text-left flex flex-col">
+            <!-- Mini Preview -->
+            <div class="h-32 p-4 flex flex-col justify-between border-b border-subtle" style="background: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 55%, #ecfeff 100%);">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background: linear-gradient(135deg, #4f46e5, #ec4899);"></span>
+                  <span class="text-[11px] font-bold" style="color: #0f172a;">OrbitDeck</span>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold text-white" style="background: linear-gradient(135deg, #4f46e5, #ec4899);">Classic</span>
+              </div>
+              <div class="rounded-xl p-3 text-white shadow-sm" style="background: linear-gradient(135deg, #e11d48 0%, #f97316 100%);">
+                <div class="h-2 w-2/3 rounded bg-white/90"></div>
+                <div class="h-1.5 w-1/2 rounded mt-1.5 bg-white/60"></div>
+              </div>
+            </div>
+            <div class="p-5 flex items-center justify-between gap-3">
+              <div>
+                <h3 class="font-serif-editorial text-lg font-medium">Vibrant Classic</h3>
+                <p class="text-xs text-muted mt-0.5">The original colorful mesh backdrop with gradient flashcard faces.</p>
+              </div>
+              <span id="badgeStyleVibrant" class="px-2.5 py-1 rounded-lg text-xs font-medium badge-neutral shrink-0">Select</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Light / Dark Mode Toggle -->
+      <div class="space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-subtle">Color Mode</div>
+        <div class="inline-flex p-1 rounded-xl surface-soft gap-1">
+          <button id="btnModeLight" type="button" class="nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-2">
+            <i data-lucide="sun" class="w-4 h-4"></i>
+            <span>Light</span>
+          </button>
+          <button id="btnModeDark" type="button" class="nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-2">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+            <span>Dark</span>
+          </button>
+        </div>
+      </div>
     </section>
 
   </main>
