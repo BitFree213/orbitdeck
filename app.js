@@ -149,6 +149,7 @@ let state = {
   progress: {},
   starred: {},
   darkMode: false,
+  themeStyle: "editorial", // "editorial" | "vibrant"
   testHistory: {} // { [testId]: { bestScore, maxScore, lastAttempt: { ... } } }
 };
 
@@ -228,6 +229,7 @@ function loadState() {
       if (parsed.progress) state.progress = parsed.progress;
       if (parsed.starred) state.starred = parsed.starred;
       if (typeof parsed.darkMode === "boolean") state.darkMode = parsed.darkMode;
+      if (parsed.themeStyle === "vibrant" || parsed.themeStyle === "editorial") state.themeStyle = parsed.themeStyle;
       if (typeof parsed.chapterId === "string" && CHAPTERS.some(c => c.id === parsed.chapterId)) {
         state.chapterId = parsed.chapterId;
       }
@@ -249,6 +251,7 @@ function saveState() {
       progress: state.progress,
       starred: state.starred,
       darkMode: state.darkMode,
+      themeStyle: state.themeStyle,
       orders: state.orders,
       currentIndex: state.currentIndex
     }));
@@ -263,10 +266,36 @@ function saveTestHistory() {
 
 function applyTheme() {
   document.documentElement.classList.toggle("dark", state.darkMode);
+  document.documentElement.classList.toggle("theme-vibrant", state.themeStyle === "vibrant");
   const icon = document.getElementById("themeIcon");
   if (icon) {
     icon.setAttribute("data-lucide", state.darkMode ? "sun" : "moon");
-    if (window.lucide) lucide.createIcons();
+  }
+  renderThemesView();
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderThemesView() {
+  const isVib = state.themeStyle === "vibrant";
+  const bEd = document.getElementById("badgeStyleEditorial");
+  const bVb = document.getElementById("badgeStyleVibrant");
+  const btnEd = document.getElementById("btnStyleEditorial");
+  const btnVb = document.getElementById("btnStyleVibrant");
+  if (bEd && bVb) {
+    bEd.textContent = isVib ? "Select" : "Active";
+    bEd.className = `px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 ${isVib ? "badge-neutral" : "badge-accent"}`;
+    bVb.textContent = isVib ? "Active" : "Select";
+    bVb.className = `px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 ${isVib ? "badge-accent" : "badge-neutral"}`;
+  }
+  if (btnEd && btnVb) {
+    btnEd.style.borderColor = isVib ? "" : "var(--accent)";
+    btnVb.style.borderColor = isVib ? "var(--accent)" : "";
+  }
+  const mLight = document.getElementById("btnModeLight");
+  const mDark = document.getElementById("btnModeDark");
+  if (mLight && mDark) {
+    mLight.classList.toggle("is-active", !state.darkMode);
+    mDark.classList.toggle("is-active", state.darkMode);
   }
 }
 
@@ -292,7 +321,7 @@ function setPage(pageName) {
     activeTest.timerId = null;
   }
   state.page = pageName;
-  ["home", "flashcards", "tests"].forEach(p => {
+  ["home", "flashcards", "tests", "themes"].forEach(p => {
     const view = document.getElementById(`${p}View`);
     const nav = document.getElementById(`nav${p.charAt(0).toUpperCase() + p.slice(1)}`);
     if (view) view.classList.toggle("hidden", p !== pageName);
@@ -557,8 +586,17 @@ function renderDeck(filtered) {
   }
 
   document.getElementById("flashcardInner").classList.toggle("is-flipped", state.isFlipped);
-  document.getElementById("frontAccentBar").className = `accent-bar ${accent}`;
-  document.getElementById("backAccentStrip").className = `accent-bar ${accent}`;
+  const frontFaceEl = document.getElementById("cardFrontFace");
+  const secGrad = meta.grad || "grad-all";
+  if (state.themeStyle === "vibrant") {
+    frontFaceEl.className = `flashcard-face flashcard-front surface-card overflow-hidden flex flex-col justify-between vibrant-face ${secGrad}`;
+    document.getElementById("frontAccentBar").className = `card-top-bar ${secGrad}`;
+    document.getElementById("backAccentStrip").className = `card-top-bar ${secGrad}`;
+  } else {
+    frontFaceEl.className = "flashcard-face flashcard-front surface-card overflow-hidden flex flex-col justify-between";
+    document.getElementById("frontAccentBar").className = `card-top-bar ${secGrad}`;
+    document.getElementById("backAccentStrip").className = `card-top-bar ${secGrad}`;
+  }
 
   document.getElementById("frontGroupBadge").textContent = meta.name;
   document.getElementById("frontCatBadge").textContent = card.category;
@@ -648,8 +686,11 @@ function renderGrid(filtered) {
         ? `<span class="px-2 py-0.5 rounded text-[11px] font-medium badge-warning">Review</span>`
         : "";
 
+    const secGrad = meta.grad || "grad-all";
     return `
-      <article class="surface-card rounded-2xl p-4 flex flex-col justify-between space-y-3">
+      <article class="surface-card rounded-2xl overflow-hidden flex flex-col justify-between">
+        <div class="card-top-bar ${secGrad}"></div>
+        <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
         <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-medium text-subtle">${escapeHtml(meta.short)} &middot; ${escapeHtml(card.category)}</span>
@@ -679,6 +720,7 @@ function renderGrid(filtered) {
           <button type="button" data-action="open-in-deck" data-idx="${idx}" class="btn-secondary px-2.5 py-1 rounded-lg text-xs font-medium">
             Study &rarr;
           </button>
+        </div>
         </div>
       </article>
     `;
@@ -1331,6 +1373,8 @@ function renderAll() {
       showTestSubView("library");
       renderTestsLibrary();
     }
+  } else if (state.page === "themes") {
+    renderThemesView();
   }
 
   if (window.lucide) lucide.createIcons();
@@ -1529,6 +1573,30 @@ function bindEvents() {
   document.getElementById("btnViewDeck").addEventListener("click", () => { state.viewMode = "deck"; renderAll(); });
   document.getElementById("btnViewGrid").addEventListener("click", () => { state.viewMode = "grid"; renderAll(); });
 
+
+  // Themes view controls
+  document.querySelectorAll("button[data-theme-style]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.themeStyle = btn.getAttribute("data-theme-style");
+      saveState();
+      applyTheme();
+      renderAll();
+      showToast(state.themeStyle === "vibrant" ? "Switched to Vibrant Classic" : "Switched to Minimal Editorial");
+    });
+  });
+
+  document.getElementById("btnModeLight").addEventListener("click", () => {
+    state.darkMode = false;
+    saveState();
+    applyTheme();
+  });
+
+  document.getElementById("btnModeDark").addEventListener("click", () => {
+    state.darkMode = true;
+    saveState();
+    applyTheme();
+  });
+
   document.getElementById("btnTheme").addEventListener("click", () => {
     state.darkMode = !state.darkMode;
     saveState();
@@ -1606,8 +1674,6 @@ function bindEvents() {
   document.getElementById("btnPrev").addEventListener("click", () => navigate(-1));
   document.getElementById("btnNext").addEventListener("click", () => navigate(1));
   document.getElementById("btnFlip").addEventListener("click", flipCard);
-  document.getElementById("btnMarkReview").addEventListener("click", () => triggerSwipeRate("left"));
-  document.getElementById("btnMarkMastered").addEventListener("click", () => triggerSwipeRate("right"));
 
   document.getElementById("btnStarCurrent").addEventListener("click", () => {
     const filtered = getFilteredCards();
