@@ -4,6 +4,132 @@ let TESTS = [];
 const STORAGE_KEY = "orbitdeck_progress_v1";
 const LEGACY_STORAGE_KEY = "pblock_flashcards_v1";
 const TEST_STORAGE_KEY = "orbitdeck_tests_v1";
+const AUTH_STORAGE_KEY = "orbitdeck_auth_v1";
+const AUTH_HASH = "ff588adb85bb753f2a92f7022dbcd854184c5362cbb7cafb6f368dca9b3877bb";
+
+let swipeAnimating = false;
+let suppressNextCardClick = false;
+
+async function sha256Hex(text) {
+  if (window.crypto && window.crypto.subtle) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Pure-JS SHA-256 fallback for non-secure contexts
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  const bytes = Array.from(new TextEncoder().encode(text));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push((bitLen / Math.pow(2, i * 8)) & 0xff);
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+  for (let i = 0; i < bytes.length; i += 64) {
+    const W = new Array(64);
+    for (let t = 0; t < 16; t++) {
+      W[t] = (bytes[i+t*4]<<24)|(bytes[i+t*4+1]<<16)|(bytes[i+t*4+2]<<8)|bytes[i+t*4+3];
+    }
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(7, W[t-15]) ^ rotr(18, W[t-15]) ^ (W[t-15] >>> 3);
+      const s1 = rotr(17, W[t-2]) ^ rotr(19, W[t-2]) ^ (W[t-2] >>> 10);
+      W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    H = [H[0]+a, H[1]+b, H[2]+c, H[3]+d, H[4]+e, H[5]+f, H[6]+g, H[7]+h].map(v => v >>> 0);
+  }
+  return H.map(v => v.toString(16).padStart(8, "0")).join("");
+}
+
+function isUnlocked() {
+  try {
+    return localStorage.getItem(AUTH_STORAGE_KEY) === AUTH_HASH;
+  } catch (e) {
+    return false;
+  }
+}
+
+function setUnlocked(val) {
+  try {
+    if (val) localStorage.setItem(AUTH_STORAGE_KEY, AUTH_HASH);
+    else localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch (e) {}
+  document.documentElement.classList.toggle("is-unlocked", val);
+}
+
+function initAuthGate() {
+  const form = document.getElementById("authForm");
+  const input = document.getElementById("authPasswordInput");
+  const errEl = document.getElementById("authErrorMsg");
+  const card = document.getElementById("authCard");
+  const visBtn = document.getElementById("btnToggleAuthVis");
+  const eyeIcon = document.getElementById("authEyeIcon");
+  const lockBtn = document.getElementById("btnLockApp");
+
+  if (isUnlocked()) {
+    document.documentElement.classList.add("is-unlocked");
+  }
+
+  if (visBtn && input) {
+    visBtn.addEventListener("click", () => {
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      if (eyeIcon) {
+        eyeIcon.setAttribute("data-lucide", showing ? "eye" : "eye-off");
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+  }
+
+  if (form && input) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = input.value;
+      const hash = await sha256Hex(val);
+      if (hash === AUTH_HASH) {
+        errEl.classList.add("hidden");
+        input.value = "";
+        setUnlocked(true);
+        if (window.lucide) lucide.createIcons();
+      } else {
+        errEl.classList.remove("hidden");
+        card.classList.remove("animate-shake");
+        void card.offsetWidth;
+        card.classList.add("animate-shake");
+        input.select();
+      }
+    });
+  }
+
+  if (lockBtn) {
+    lockBtn.addEventListener("click", () => {
+      setUnlocked(false);
+      if (input) {
+        input.value = "";
+        setTimeout(() => input.focus(), 60);
+      }
+    });
+  }
+}
 
 let state = {
   page: "home", // "home" | "flashcards" | "tests"
@@ -477,6 +603,24 @@ function renderDeck(filtered) {
     statusPill.textContent = "Unrated";
     statusPill.className = "px-2.5 py-0.5 rounded-md text-xs font-medium badge-neutral shrink-0";
   }
+
+  // Populate next card peeking underneath the active card
+  const underlay = document.getElementById("nextCardUnderlay");
+  if (underlay) {
+    if (filtered.length > 1) {
+      const nextCard = filtered[(state.currentIndex + 1) % filtered.length];
+      const nextMeta = getSectionMeta(ch, nextCard.section);
+      underlay.classList.remove("hidden");
+      document.getElementById("underlayAccentBar").className = `accent-bar ${accent}`;
+      document.getElementById("underlayGroupBadge").textContent = nextMeta.name;
+      document.getElementById("underlayDiffBadge").textContent = nextCard.difficulty;
+      document.getElementById("underlayQuestion").innerHTML = formatMath(nextCard.front);
+      underlay.style.transform = "";
+      underlay.style.opacity = "";
+    } else {
+      underlay.classList.add("hidden");
+    }
+  }
 }
 
 function renderGrid(filtered) {
@@ -605,6 +749,179 @@ function rateCurrent(status) {
   state.showHint = false;
   saveState();
   renderAll();
+}
+
+
+function resetSwipeVisuals() {
+  const shell = document.getElementById("swipeCardShell");
+  const badgeR = document.getElementById("swipeBadgeRight");
+  const badgeL = document.getElementById("swipeBadgeLeft");
+  const underlay = document.getElementById("nextCardUnderlay");
+  if (shell) {
+    shell.classList.remove("is-dragging", "is-returning", "is-flying-right", "is-flying-left");
+    shell.style.transform = "";
+    shell.style.opacity = "";
+  }
+  if (badgeR) badgeR.style.opacity = "0";
+  if (badgeL) badgeL.style.opacity = "0";
+  if (underlay) {
+    underlay.style.transform = "";
+    underlay.style.opacity = "";
+  }
+}
+
+function triggerSwipeRate(direction) {
+  if (swipeAnimating) return;
+  const filtered = getFilteredCards();
+  if (!filtered.length) return;
+
+  const shell = document.getElementById("swipeCardShell");
+  const badgeR = document.getElementById("swipeBadgeRight");
+  const badgeL = document.getElementById("swipeBadgeLeft");
+  const underlay = document.getElementById("nextCardUnderlay");
+
+  if (!shell) {
+    rateCurrent(direction === "right" ? "mastered" : "review");
+    return;
+  }
+
+  swipeAnimating = true;
+  shell.classList.remove("is-dragging", "is-returning");
+  if (direction === "right") {
+    if (badgeR) badgeR.style.opacity = "1";
+    if (badgeL) badgeL.style.opacity = "0";
+    shell.classList.add("is-flying-right");
+  } else {
+    if (badgeL) badgeL.style.opacity = "1";
+    if (badgeR) badgeR.style.opacity = "0";
+    shell.classList.add("is-flying-left");
+  }
+
+  if (underlay && !underlay.classList.contains("hidden")) {
+    underlay.style.transform = "translateY(0px) scale(1)";
+    underlay.style.opacity = "1";
+  }
+
+  setTimeout(() => {
+    rateCurrent(direction === "right" ? "mastered" : "review");
+    resetSwipeVisuals();
+    swipeAnimating = false;
+  }, 270);
+}
+
+function initSwipeDeck() {
+  const shell = document.getElementById("swipeCardShell");
+  const badgeR = document.getElementById("swipeBadgeRight");
+  const badgeL = document.getElementById("swipeBadgeLeft");
+  const underlay = document.getElementById("nextCardUnderlay");
+  if (!shell) return;
+
+  let pointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let dx = 0;
+  let dragging = false;
+  let axisLocked = null; // "x" | "y" | null
+
+  shell.addEventListener("pointerdown", (e) => {
+    if (swipeAnimating || state.page !== "flashcards" || state.viewMode !== "deck") return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest("button")) return;
+
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    startTime = Date.now();
+    dx = 0;
+    dragging = false;
+    axisLocked = null;
+  });
+
+  shell.addEventListener("pointermove", (e) => {
+    if (pointerId === null || e.pointerId !== pointerId) return;
+    const curDx = e.clientX - startX;
+    const curDy = e.clientY - startY;
+
+    if (!axisLocked) {
+      if (Math.abs(curDx) < 8 && Math.abs(curDy) < 8) return;
+      if (Math.abs(curDx) > Math.abs(curDy)) {
+        axisLocked = "x";
+        dragging = true;
+        shell.classList.add("is-dragging");
+        shell.classList.remove("is-returning");
+        try { shell.setPointerCapture(pointerId); } catch (_) {}
+      } else {
+        axisLocked = "y";
+        pointerId = null;
+        return;
+      }
+    }
+
+    if (!dragging) return;
+    dx = curDx;
+    const rot = Math.max(-16, Math.min(16, dx * 0.045));
+    shell.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+
+    const progress = Math.min(1, Math.abs(dx) / 115);
+    if (dx > 16) {
+      if (badgeR) badgeR.style.opacity = String(progress);
+      if (badgeL) badgeL.style.opacity = "0";
+    } else if (dx < -16) {
+      if (badgeL) badgeL.style.opacity = String(progress);
+      if (badgeR) badgeR.style.opacity = "0";
+    } else {
+      if (badgeR) badgeR.style.opacity = "0";
+      if (badgeL) badgeL.style.opacity = "0";
+    }
+
+    if (underlay && !underlay.classList.contains("hidden")) {
+      const scale = 0.955 + 0.045 * progress;
+      const ty = 12 * (1 - progress);
+      const op = 0.58 + 0.42 * progress;
+      underlay.style.transition = "none";
+      underlay.style.transform = `translateY(${ty}px) scale(${scale})`;
+      underlay.style.opacity = String(op);
+    }
+  });
+
+  const finishDrag = (e) => {
+    if (pointerId === null || (e && e.pointerId !== undefined && e.pointerId !== pointerId)) return;
+    const wasDragging = dragging;
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = Math.abs(dx) / elapsed;
+    const finalDx = dx;
+
+    pointerId = null;
+    dragging = false;
+    axisLocked = null;
+
+    if (!wasDragging) return;
+
+    suppressNextCardClick = true;
+    setTimeout(() => { suppressNextCardClick = false; }, 120);
+
+    if (underlay) underlay.style.transition = "";
+
+    const passedThreshold = Math.abs(finalDx) >= 95 || (Math.abs(finalDx) >= 48 && velocity > 0.45);
+    if (passedThreshold) {
+      triggerSwipeRate(finalDx > 0 ? "right" : "left");
+    } else {
+      shell.classList.remove("is-dragging");
+      shell.classList.add("is-returning");
+      shell.style.transform = "";
+      if (badgeR) badgeR.style.opacity = "0";
+      if (badgeL) badgeL.style.opacity = "0";
+      if (underlay) {
+        underlay.style.transform = "";
+        underlay.style.opacity = "";
+      }
+      setTimeout(() => shell.classList.remove("is-returning"), 330);
+    }
+  };
+
+  shell.addEventListener("pointerup", finishDrag);
+  shell.addEventListener("pointercancel", finishDrag);
 }
 
 function toggleStar(cardId) {
@@ -1276,6 +1593,7 @@ function bindEvents() {
   });
 
   document.getElementById("flashcardInner").addEventListener("click", (e) => {
+    if (suppressNextCardClick) return;
     if (e.target.closest("#btnToggleHint")) return;
     flipCard();
   });
@@ -1288,8 +1606,8 @@ function bindEvents() {
   document.getElementById("btnPrev").addEventListener("click", () => navigate(-1));
   document.getElementById("btnNext").addEventListener("click", () => navigate(1));
   document.getElementById("btnFlip").addEventListener("click", flipCard);
-  document.getElementById("btnMarkReview").addEventListener("click", () => rateCurrent("review"));
-  document.getElementById("btnMarkMastered").addEventListener("click", () => rateCurrent("mastered"));
+  document.getElementById("btnMarkReview").addEventListener("click", () => triggerSwipeRate("left"));
+  document.getElementById("btnMarkMastered").addEventListener("click", () => triggerSwipeRate("right"));
 
   document.getElementById("btnStarCurrent").addEventListener("click", () => {
     const filtered = getFilteredCards();
@@ -1356,9 +1674,9 @@ function bindEvents() {
       e.preventDefault();
       navigate(-1);
     } else if (e.key === "1") {
-      rateCurrent("review");
+      triggerSwipeRate("left");
     } else if (e.key === "2") {
-      rateCurrent("mastered");
+      triggerSwipeRate("right");
     } else if (e.key.toLowerCase() === "s") {
       const filtered = getFilteredCards();
       if (filtered.length) toggleStar(filtered[state.currentIndex].id);
@@ -1369,6 +1687,8 @@ function bindEvents() {
 /* ---------- Init ---------- */
 
 async function initApp() {
+  initAuthGate();
+  initSwipeDeck();
   bindEvents();
   try {
     const [chRes, testRes] = await Promise.all([
