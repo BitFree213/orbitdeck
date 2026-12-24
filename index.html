@@ -3,376 +3,640 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OrbitDeck — Vibrant JEE Flashcards</title>
+  <title>OrbitDeck — JEE Study Workspace</title>
   <link rel="icon" type="image/png" href="./logo.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body class="bg-mesh antialiased selection:bg-indigo-500 selection:text-white">
+<body class="antialiased">
 
   <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/80 dark:border-slate-800/80">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+  <header class="site-header sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-15 py-2.5 flex items-center justify-between gap-3">
       <!-- Brand -->
-      <div class="flex items-center gap-3 min-w-0">
+      <button id="btnBrandHome" type="button" class="flex items-center gap-2.5 min-w-0 text-left group">
         <img
           src="./logo.png"
-          alt="OrbitDeck Logo"
-          class="w-10 h-10 rounded-xl shadow-md shrink-0 object-cover"
+          alt="OrbitDeck"
+          class="w-8 h-8 rounded-lg object-cover shrink-0 border border-subtle"
         />
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="font-extrabold text-base sm:text-lg tracking-tight truncate">OrbitDeck</h1>
-            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
-              JEE Hub
+            <span class="font-serif-editorial font-semibold text-lg tracking-tight leading-none">OrbitDeck</span>
+            <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider badge-neutral">
+              JEE
             </span>
           </div>
-          <p id="headerChapterSubtitle" class="text-xs text-muted truncate hidden sm:block">
-            Chemistry • p-Block Elements (Groups 13–18)
-          </p>
         </div>
-      </div>
+      </button>
 
-      <!-- Mode Switcher & Actions -->
-      <div class="flex items-center gap-2 shrink-0">
-        <div class="inline-flex rounded-xl p-1 surface-soft">
-          <button id="btnViewDeck" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
-            <i data-lucide="layers" class="w-4 h-4"></i>
-            <span>Deck</span>
-          </button>
-          <button id="btnViewGrid" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
-            <i data-lucide="layout-grid" class="w-4 h-4"></i>
-            <span>All Cards</span>
-          </button>
-        </div>
+      <!-- Primary Navigation Tabs -->
+      <nav aria-label="Main Navigation" class="inline-flex items-center p-1 rounded-xl surface-soft gap-0.5">
+        <button id="navHome" type="button" data-nav="home" class="nav-tab is-active px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="home" class="w-3.5 h-3.5"></i>
+          <span>Home</span>
+        </button>
+        <button id="navFlashcards" type="button" data-nav="flashcards" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+          <span>Flashcards</span>
+        </button>
+        <button id="navTests" type="button" data-nav="tests" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+          <span>Tests</span>
+        </button>
+      </nav>
 
-        <button id="btnTheme" type="button" title="Toggle Dark Mode" class="w-9 h-9 rounded-xl surface-soft flex items-center justify-center hover:scale-105 transition">
+      <!-- Utility Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnTheme" type="button" title="Toggle theme" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center">
           <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
         </button>
-
-        <button id="btnResetModal" type="button" title="Reset Study Progress" class="w-9 h-9 rounded-xl surface-soft flex items-center justify-center hover:text-rose-500 transition">
+        <button id="btnResetModal" type="button" title="Reset chapter progress" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center">
           <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-7 sm:py-10">
 
-    <!-- Chapter Switcher Bar -->
-    <section aria-label="Chapter Switcher" class="surface-card rounded-2xl px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 shrink-0">
-          <i data-lucide="book-marked" class="w-4 h-4"></i>
-        </span>
-        <div class="min-w-0">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-muted">Active Chapter</div>
-          <select id="chapterSelect" class="bg-transparent font-extrabold text-sm sm:text-base focus:outline-none cursor-pointer pr-2 text-slate-900 dark:text-white max-w-full"></select>
+    <!-- ==================== HOME VIEW ==================== -->
+    <section id="homeView" class="space-y-9 animate-fade">
+      <!-- Editorial Hero -->
+      <div class="space-y-4 max-w-2xl">
+        <div class="inline-flex items-center gap-2 text-xs font-medium text-muted">
+          <span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--accent);"></span>
+          <span>JEE Main &amp; Advanced Study Workspace</span>
+        </div>
+        <h1 id="homeGreeting" class="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight leading-tight">
+          Ready to pick up where you left off?
+        </h1>
+        <p class="text-sm sm:text-[15px] text-muted leading-relaxed">
+          Review high-yield flashcards across Chemistry, Physics, and Mathematics, or switch to timed practice quizzes whenever you want to test recall.
+        </p>
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <button id="btnHomeContinue" type="button" class="btn-primary px-4 py-2.5 rounded-xl text-sm font-medium inline-flex items-center gap-2">
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            <span id="btnHomeContinueLabel">Continue Flashcards</span>
+          </button>
+          <button id="btnHomeOpenTests" type="button" class="btn-secondary px-4 py-2.5 rounded-xl text-sm font-medium inline-flex items-center gap-2">
+            <i data-lucide="clipboard-check" class="w-4 h-4 text-muted"></i>
+            <span>Open Tests</span>
+          </button>
         </div>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-soft text-xs font-semibold text-muted">
-          <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-500"></i>
-          <span id="chapterCountLabel">3 Chapters Live • 108 Cards</span>
-        </span>
-        <button id="btnChapterRoadmap" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:opacity-90 transition">
-          <i data-lucide="compass" class="w-3.5 h-3.5"></i>
-          <span>Chapter Hub</span>
+
+      <!-- Overall Metrics -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Mastered</span>
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5" style="color: var(--success);"></i>
+          </div>
+          <div id="homeStatMastered" class="font-serif-editorial text-2xl font-medium">0 / 0</div>
+          <div class="w-full h-1 rounded-full overflow-hidden" style="background-color: var(--bg-surface-soft);">
+            <div id="homeMasteryBar" class="h-full transition-all duration-500" style="width: 0%; background-color: var(--success);"></div>
+          </div>
+        </div>
+
+        <button id="btnHomeReviewQueue" type="button" class="surface-interactive rounded-2xl p-4 text-left space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Needs Review</span>
+            <i data-lucide="clock" class="w-3.5 h-3.5" style="color: var(--warning);"></i>
+          </div>
+          <div id="homeStatReview" class="font-serif-editorial text-2xl font-medium">0</div>
+          <div class="text-[11px] text-subtle">Click to review flagged cards</div>
         </button>
+
+        <button id="btnHomeStarredQueue" type="button" class="surface-interactive rounded-2xl p-4 text-left space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Starred</span>
+            <i data-lucide="star" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
+          </div>
+          <div id="homeStatStarred" class="font-serif-editorial text-2xl font-medium">0</div>
+          <div class="text-[11px] text-subtle">Bookmarked high-yield items</div>
+        </button>
+
+        <button id="btnHomeTestsMetric" type="button" class="surface-interactive rounded-2xl p-4 text-left space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Tests Completed</span>
+            <i data-lucide="award" class="w-3.5 h-3.5 text-muted"></i>
+          </div>
+          <div id="homeStatTests" class="font-serif-editorial text-2xl font-medium">0</div>
+          <div id="homeStatTestsSub" class="text-[11px] text-subtle">No attempts yet</div>
+        </button>
+      </div>
+
+      <!-- Flashcard Chapters Library -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif-editorial text-xl font-medium tracking-tight">Flashcard Library</h2>
+            <p id="homeLibrarySubtitle" class="text-xs text-muted mt-0.5">Loading chapters...</p>
+          </div>
+          <div id="homeSubjectFilters" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-home-subject="all" class="px-3 py-1 rounded-lg text-xs font-medium btn-primary">All</button>
+            <button type="button" data-home-subject="Chemistry" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Chemistry</button>
+            <button type="button" data-home-subject="Physics" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Physics</button>
+            <button type="button" data-home-subject="Mathematics" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Mathematics</button>
+          </div>
+        </div>
+
+        <div id="homeChaptersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Tests Preview Section -->
+      <div class="space-y-4 pt-2 border-t border-subtle">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif-editorial text-xl font-medium tracking-tight">Practice Tests</h2>
+            <p class="text-xs text-muted mt-0.5">Timed JEE quizzes — ask anytime to add a new test on any chapter.</p>
+          </div>
+          <button id="btnHomeSeeAllTests" type="button" class="text-xs font-medium inline-flex items-center gap-1 hover:underline" style="color: var(--accent);">
+            <span>View all tests</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <div id="homeTestsPreview" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
     </section>
 
-    <!-- Progress & Mastery Banner -->
-    <section class="surface-card rounded-2xl p-4 sm:p-5 shadow-sm">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <span id="statTotalBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            60 High-Yield Cards
-          </span>
-          <span id="statMastered" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-            0 Mastered
-          </span>
-          <span id="statReview" class="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
-            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-            0 Needs Review
-          </span>
-          <span id="statStarred" class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
-            <i data-lucide="star" class="w-3.5 h-3.5"></i>
-            0 Starred
-          </span>
+    <!-- ==================== FLASHCARDS VIEW ==================== -->
+    <section id="flashcardsView" class="hidden space-y-5 animate-fade">
+
+      <!-- Chapter Switcher & Sub-View Bar -->
+      <div class="surface-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="min-w-0 flex-1">
+            <div class="text-[11px] font-medium uppercase tracking-wider text-subtle">Active Chapter</div>
+            <select id="chapterSelect" class="bg-transparent font-serif-editorial font-medium text-base sm:text-lg focus:outline-none cursor-pointer pr-2 max-w-full" style="color: var(--text-primary);"></select>
+          </div>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400" title="Progress is saved automatically in your browser cache">
-            <i data-lucide="hard-drive" class="w-3 h-3"></i>Auto-saved
-          </span>
-          <span class="text-muted">•</span>
-          <div class="text-xs font-bold text-muted" id="masteryPercentText">0% Complete</div>
+
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+          <div class="inline-flex rounded-xl p-0.5 surface-soft">
+            <button id="btnViewDeck" type="button" class="nav-tab is-active px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span>Deck</span>
+            </button>
+            <button id="btnViewGrid" type="button" class="nav-tab px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+              <span>All Cards</span>
+            </button>
+          </div>
+          <button id="btnChapterRoadmap" type="button" class="btn-secondary px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="book-open" class="w-3.5 h-3.5 text-muted"></i>
+            <span>Chapters</span>
+          </button>
         </div>
       </div>
 
-      <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
-        <div id="barMastered" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style="width: 0%"></div>
-        <div id="barReview" class="h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500" style="width: 0%"></div>
+      <!-- Minimal Progress Strip -->
+      <div class="surface-card rounded-2xl px-4 py-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-3.5 flex-wrap">
+            <span id="statTotalBadge" class="font-medium" style="color: var(--text-primary);">0 Cards</span>
+            <span id="statMastered" class="inline-flex items-center gap-1 font-medium" style="color: var(--success);">0 Mastered</span>
+            <span id="statReview" class="inline-flex items-center gap-1 font-medium" style="color: var(--warning);">0 Review</span>
+            <span id="statStarred" class="inline-flex items-center gap-1 font-medium" style="color: var(--accent);">0 Starred</span>
+          </div>
+          <div class="flex items-center gap-2 text-subtle">
+            <span id="masteryPercentText" class="font-medium text-muted">0% Complete</span>
+          </div>
+        </div>
+        <div class="w-full h-1.5 rounded-full overflow-hidden flex" style="background-color: var(--bg-surface-soft);">
+          <div id="barMastered" class="h-full transition-all duration-500" style="width: 0%; background-color: var(--success);"></div>
+          <div id="barReview" class="h-full transition-all duration-500" style="width: 0%; background-color: var(--warning);"></div>
+        </div>
+      </div>
+
+      <!-- Dynamic Section Selector Pills -->
+      <div id="sectionPills" aria-label="Filter by Section" class="flex flex-wrap items-center gap-1.5"></div>
+
+      <!-- Search & Filter Toolbar -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search cards, formulas, exceptions..."
+            class="input-clean w-full pl-10 pr-9 py-2 rounded-xl text-sm"
+          />
+          <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-subtle hover:text-muted">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="categoryFilter" class="input-clean px-3 py-2 rounded-xl text-xs sm:text-sm font-medium"></select>
+          <select id="statusFilter" class="input-clean px-3 py-2 rounded-xl text-xs sm:text-sm font-medium">
+            <option value="all">All Status</option>
+            <option value="unseen">Unrated</option>
+            <option value="review">Needs Review</option>
+            <option value="mastered">Mastered</option>
+            <option value="starred">Starred</option>
+          </select>
+          <button id="btnShuffle" type="button" class="btn-secondary px-3 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5 text-muted"></i>
+            <span>Shuffle</span>
+          </button>
+          <button id="btnUnshuffle" type="button" title="Restore original chapter order" class="btn-secondary px-3 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="list-ordered" class="w-3.5 h-3.5 text-muted"></i>
+            <span>Rearrange</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- DECK STUDY VIEW -->
+      <div id="deckView" class="space-y-4 pt-1">
+        <div id="emptyDeckState" class="hidden surface-card rounded-2xl p-10 text-center space-y-3">
+          <div class="w-11 h-11 mx-auto rounded-xl surface-soft flex items-center justify-center text-muted">
+            <i data-lucide="filter-x" class="w-5 h-5"></i>
+          </div>
+          <h2 class="font-serif-editorial text-lg font-medium">No flashcards match these filters</h2>
+          <p class="text-sm text-muted max-w-md mx-auto">Switch back to all sections or clear your search and status filters.</p>
+          <button id="btnResetFilters" type="button" class="btn-primary px-4 py-2 rounded-xl text-sm font-medium">
+            Reset Filters
+          </button>
+        </div>
+
+        <div id="cardStage" class="max-w-3xl mx-auto space-y-4">
+          <div class="flex items-center justify-between text-xs font-medium text-muted px-1">
+            <span id="deckCounter">Card 1 of 60</span>
+            <div class="flex items-center gap-3">
+              <span class="hidden sm:inline text-subtle">Space: Flip &middot; &larr;/&rarr;: Navigate</span>
+              <button id="btnStarCurrent" type="button" class="btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium">
+                <i id="starCurrentIcon" data-lucide="star" class="w-3.5 h-3.5"></i>
+                <span id="starCurrentLabel">Star</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="perspective-1200">
+            <div id="flashcardInner" class="flashcard-inner cursor-pointer" role="button" tabindex="0" aria-label="Flip flashcard">
+
+              <!-- FRONT FACE (Minimalist Editorial Paper Card) -->
+              <div id="cardFrontFace" class="flashcard-face flashcard-front surface-card overflow-hidden flex flex-col justify-between">
+                <div id="frontAccentBar" class="accent-bar accent-chem"></div>
+
+                <div class="p-6 sm:p-9 flex-1 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span id="frontGroupBadge" class="px-2.5 py-0.5 rounded-md text-xs font-medium badge-neutral">Section</span>
+                      <span id="frontCatBadge" class="text-xs text-muted">Category</span>
+                    </div>
+                    <span id="frontDiffBadge" class="px-2.5 py-0.5 rounded-md text-xs font-medium badge-accent">High-Yield</span>
+                  </div>
+
+                  <div class="my-10 sm:my-12 text-center space-y-4 max-w-2xl mx-auto">
+                    <div class="text-[11px] uppercase tracking-widest font-medium text-subtle">Prompt</div>
+                    <h2 id="frontQuestion" class="font-serif-editorial text-2xl sm:text-[28px] font-medium leading-snug tracking-tight">Loading...</h2>
+                    <div id="frontHintBox" class="hidden max-w-xl mx-auto mt-4 px-4 py-3 rounded-xl surface-soft text-sm text-muted text-left animate-fade">
+                      <span class="font-semibold" style="color: var(--accent);">Hint:</span> <span id="frontHintText"></span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-3 pt-4 border-t border-subtle">
+                    <button id="btnToggleHint" type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+                      <i data-lucide="lightbulb" class="w-4 h-4" style="color: var(--accent);"></i>
+                      <span id="hintBtnLabel">Show Hint</span>
+                    </button>
+                    <div class="flex items-center gap-1.5 text-xs text-subtle">
+                      <span>Click card to reveal answer</span>
+                      <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- BACK FACE -->
+              <div id="cardBackFace" class="flashcard-face flashcard-back surface-card overflow-hidden flex flex-col justify-between">
+                <div id="backAccentStrip" class="accent-bar accent-chem"></div>
+
+                <div class="px-6 py-3.5 border-b border-subtle flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0 text-xs text-muted">
+                    <span id="backGroupLabel" class="font-medium truncate" style="color: var(--text-primary);">Section</span>
+                    <span>&middot;</span>
+                    <span id="backCatLabel" class="truncate">Category</span>
+                  </div>
+                  <span id="backStatusPill" class="px-2.5 py-0.5 rounded-md text-xs font-medium badge-neutral shrink-0">Unrated</span>
+                </div>
+
+                <div class="p-6 sm:p-7 space-y-5 flex-1">
+                  <div class="p-4 rounded-xl surface-soft">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color: var(--accent);">Direct Answer</div>
+                    <div id="backHeadline" class="font-serif-editorial text-lg sm:text-xl font-medium leading-snug"></div>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-subtle">Concept Explanation</div>
+                    <p id="backExplanation" class="text-sm sm:text-[15px] leading-relaxed text-muted"></p>
+                  </div>
+
+                  <div id="backFormulaWrap" class="p-3.5 rounded-xl surface-soft space-y-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-subtle flex items-center gap-1.5">
+                      <i data-lucide="sigma" class="w-3.5 h-3.5"></i>
+                      <span id="backFormulaTitle">Key Formula / Equation</span>
+                    </div>
+                    <div id="backFormula" class="font-chem text-xs sm:text-sm leading-relaxed whitespace-pre-line"></div>
+                  </div>
+
+                  <div id="backImageWrap" class="hidden rounded-xl overflow-hidden border border-subtle surface-soft">
+                    <div class="relative">
+                      <img id="backImage" src="" alt="Laboratory Reaction Observation" class="w-full max-h-60 object-cover block" loading="lazy" />
+                      <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-black/70 text-white backdrop-blur-sm flex items-center gap-1">
+                        <i data-lucide="camera" class="w-3 h-3"></i>
+                        Lab Observation
+                      </span>
+                    </div>
+                    <p id="backImageCaption" class="px-3.5 py-2 text-xs text-muted"></p>
+                  </div>
+
+                  <div id="backExceptionWrap" class="p-3.5 rounded-xl space-y-1" style="background-color: var(--warning-soft);">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--warning);">
+                      <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                      <span>Key Exception / JEE Trap</span>
+                    </div>
+                    <p id="backException" class="text-xs sm:text-sm leading-relaxed"></p>
+                  </div>
+
+                  <div class="flex items-start gap-2 pt-1 text-xs sm:text-sm text-muted">
+                    <i data-lucide="bookmark" class="w-4 h-4 shrink-0 mt-0.5" style="color: var(--accent);"></i>
+                    <div><span class="font-medium" style="color: var(--text-primary);">Quick Hook:</span> <span id="backHook"></span></div>
+                  </div>
+                </div>
+
+                <div class="px-6 py-3 border-t border-subtle flex items-center justify-between text-xs text-subtle">
+                  <span>Click card to return to prompt</span>
+                  <span>Keys: 1 Review &middot; 2 Mastered</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Deck Controls -->
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+              <button id="btnPrev" type="button" class="btn-secondary px-4 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                <span>Prev</span>
+              </button>
+              <button id="btnFlip" type="button" class="btn-primary px-5 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Flip Card</span>
+              </button>
+              <button id="btnNext" type="button" class="btn-secondary px-4 py-2 rounded-xl font-medium text-sm inline-flex items-center gap-1.5">
+                <span>Next</span>
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+              <button id="btnMarkReview" type="button" class="flex-1 sm:flex-none px-4 py-2 rounded-xl font-medium text-sm transition inline-flex items-center justify-center gap-1.5 badge-warning hover:opacity-85">
+                <i data-lucide="repeat" class="w-4 h-4"></i>
+                <span>Needs Review</span>
+              </button>
+              <button id="btnMarkMastered" type="button" class="flex-1 sm:flex-none px-4 py-2 rounded-xl font-medium text-sm transition inline-flex items-center justify-center gap-1.5 badge-success hover:opacity-85">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>Got It</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALL-CARDS BROWSE GRID VIEW -->
+      <div id="gridView" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="gridCountTitle" class="text-sm font-medium text-muted">Showing flashcards</h2>
+          <button id="btnExpandAll" type="button" class="text-xs sm:text-sm font-medium hover:underline" style="color: var(--accent);">
+            Expand All Explanations
+          </button>
+        </div>
+        <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </div>
     </section>
 
-    <!-- Dynamic Section Selector Pills -->
-    <section id="sectionPills" aria-label="Filter by Section" class="flex flex-wrap items-center gap-2"></section>
+    <!-- ==================== TESTS VIEW ==================== -->
+    <section id="testsView" class="hidden space-y-6 animate-fade">
 
-    <!-- Secondary Filter & Search Toolbar -->
-    <section class="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
-      <div class="relative flex-1">
-        <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-        <input
-          id="searchInput"
-          type="text"
-          placeholder="Search cards, formulas, exceptions..."
-          class="w-full pl-10 pr-9 py-2.5 rounded-xl surface-card text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-slate-700 dark:hover:text-white">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="categoryFilter" class="px-3 py-2.5 rounded-xl surface-card text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-
-        <select id="statusFilter" class="px-3 py-2.5 rounded-xl surface-card text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <option value="all">All Status</option>
-          <option value="unseen">Not Yet Rated</option>
-          <option value="review">Needs Review</option>
-          <option value="mastered">Mastered</option>
-          <option value="starred">Starred ★</option>
-        </select>
-
-        <button id="btnShuffle" type="button" class="px-3.5 py-2.5 rounded-xl surface-card text-xs sm:text-sm font-semibold hover:border-indigo-400 transition flex items-center gap-1.5">
-          <i data-lucide="shuffle" class="w-4 h-4 text-indigo-500"></i>
-          <span>Shuffle</span>
-        </button>
-
-        <button id="btnUnshuffle" type="button" title="Restore original chapter order" class="px-3.5 py-2.5 rounded-xl surface-card text-xs sm:text-sm font-semibold hover:border-indigo-400 transition flex items-center gap-1.5">
-          <i data-lucide="list-ordered" class="w-4 h-4 text-teal-500"></i>
-          <span>Rearrange</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- DECK STUDY VIEW -->
-    <section id="deckView" class="space-y-4">
-      <div id="emptyDeckState" class="hidden surface-card rounded-3xl p-10 text-center space-y-3">
-        <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
-          <i data-lucide="filter-x" class="w-7 h-7"></i>
+      <!-- 1. Tests Library -->
+      <div id="testsLibraryView" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div class="space-y-1.5">
+            <h1 class="font-serif-editorial text-2xl sm:text-3xl font-medium tracking-tight">Practice Tests</h1>
+            <p class="text-sm text-muted">Timed JEE Main &amp; Advanced quizzes with instant scoring and step-by-step solutions.</p>
+          </div>
+          <div id="testSubjectFilters" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-test-subject="all" class="px-3 py-1 rounded-lg text-xs font-medium btn-primary">All</button>
+            <button type="button" data-test-subject="Chemistry" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Chemistry</button>
+            <button type="button" data-test-subject="Physics" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Physics</button>
+            <button type="button" data-test-subject="Mathematics" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Mathematics</button>
+            <button type="button" data-test-subject="Mixed" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Mixed</button>
+          </div>
         </div>
-        <h2 class="text-lg font-bold">No flashcards match these filters</h2>
-        <p class="text-sm text-muted max-w-md mx-auto">Try switching back to All Sections or clearing your search and status filters.</p>
-        <button id="btnResetFilters" type="button" class="px-4 py-2 rounded-xl grad-all text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
-          Reset Chapter Filters
-        </button>
+
+        <!-- Quiet instruction banner -->
+        <div class="surface-soft rounded-2xl px-4 py-3.5 flex items-start gap-3 text-xs sm:text-sm">
+          <i data-lucide="sparkles" class="w-4 h-4 shrink-0 mt-0.5" style="color: var(--accent);"></i>
+          <div class="text-muted leading-relaxed">
+            <span class="font-medium" style="color: var(--text-primary);">Add quizzes on demand:</span> Whenever you want a new test (for example, a 10-question JEE Main quiz on Definite Integration or Semiconductors), just ask Gemini and it will be added directly to this library.
+          </div>
+        </div>
+
+        <div id="testsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
 
-      <div id="cardStage" class="max-w-3xl mx-auto space-y-4">
-        <div class="flex items-center justify-between text-xs sm:text-sm font-semibold text-muted px-1">
-          <span id="deckCounter">Card 1 of 60</span>
-          <div class="flex items-center gap-3">
-            <span class="hidden sm:inline text-xs opacity-75">Space: Flip • ←/→: Navigate</span>
-            <button id="btnStarCurrent" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-card hover:border-amber-400 transition">
-              <i id="starCurrentIcon" data-lucide="star" class="w-4 h-4"></i>
-              <span id="starCurrentLabel">Star</span>
+      <!-- 2. Active Test Runner -->
+      <div id="testRunnerView" class="hidden space-y-5">
+        <div class="surface-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="btnExitTest" type="button" class="btn-ghost p-1.5 rounded-lg" title="Exit test">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div class="min-w-0">
+              <div id="runnerTestTitle" class="font-serif-editorial font-medium text-base sm:text-lg truncate">Quiz Title</div>
+              <div id="runnerTestMeta" class="text-xs text-muted">JEE Main &middot; +4 / -1</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl surface-soft font-chem text-xs sm:text-sm font-medium">
+              <i data-lucide="clock" class="w-3.5 h-3.5 text-muted"></i>
+              <span id="runnerTimer">10:00</span>
+            </div>
+            <button id="btnSubmitTest" type="button" class="btn-accent px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium">
+              Submit Test
             </button>
           </div>
         </div>
 
-        <div class="perspective-1200">
-          <div id="flashcardInner" class="flashcard-inner cursor-pointer" role="button" tabindex="0" aria-label="Flip flashcard">
-
-            <!-- FRONT FACE -->
-            <div id="cardFrontFace" class="flashcard-face flashcard-front grad-13 card-dots text-white p-6 sm:p-9 shadow-xl flex flex-col justify-between">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span id="frontGroupBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-white/20 backdrop-blur-sm tracking-wide uppercase">Section</span>
-                  <span id="frontCatBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/20 backdrop-blur-sm">Category</span>
-                </div>
-                <span id="frontDiffBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-white text-slate-900 shadow-sm">High-Yield</span>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Question Area -->
+          <div class="lg:col-span-8 surface-card rounded-2xl p-6 sm:p-7 space-y-6">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span id="runnerQNumber" class="text-xs font-semibold uppercase tracking-wider text-muted">Question 1 of 5</span>
+                <span id="runnerQTopic" class="px-2 py-0.5 rounded-md text-xs badge-neutral">Topic</span>
               </div>
+              <span id="runnerQMarking" class="text-xs text-subtle font-chem">+4 / -1</span>
+            </div>
 
-              <div class="my-8 sm:my-10 text-center space-y-4">
-                <div class="text-xs uppercase tracking-widest font-bold text-white/75">Question / Concept Prompt</div>
-                <h2 id="frontQuestion" class="text-2xl sm:text-3xl font-extrabold leading-snug tracking-tight drop-shadow-sm">Loading...</h2>
-                <div id="frontHintBox" class="hidden max-w-xl mx-auto mt-3 px-4 py-2.5 rounded-xl bg-black/25 backdrop-blur-sm text-sm text-white/95 font-medium animate-pop">
-                  <span class="font-bold text-amber-200">Hint:</span> <span id="frontHintText"></span>
-                </div>
-              </div>
+            <h2 id="runnerQPrompt" class="font-serif-editorial text-xl sm:text-2xl font-medium leading-snug">Question prompt</h2>
 
-              <div class="flex items-center justify-between gap-3 pt-4 border-t border-white/20">
-                <button id="btnToggleHint" type="button" class="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
-                  <i data-lucide="lightbulb" class="w-4 h-4 text-amber-200"></i>
-                  <span id="hintBtnLabel">Show Hint</span>
+            <div id="runnerOptionsList" class="space-y-2.5"></div>
+
+            <div id="runnerNumericalWrap" class="hidden space-y-2">
+              <label for="runnerNumericalInput" class="block text-xs font-medium text-muted">Enter your numerical answer</label>
+              <input id="runnerNumericalInput" type="text" inputmode="decimal" placeholder="e.g. 42 or 2.5" class="input-clean w-full max-w-xs px-4 py-2.5 rounded-xl font-chem text-sm" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-subtle">
+              <div class="flex items-center gap-2">
+                <button id="btnClearResponse" type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-medium">
+                  Clear
                 </button>
-                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white/90">
-                  <span>Tap to reveal explanation</span>
-                  <i data-lucide="rotate-cw" class="w-4 h-4"></i>
-                </div>
+                <button id="btnFlagQuestion" type="button" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5">
+                  <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                  <span id="flagBtnLabel">Mark for Review</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btnTestPrev" type="button" class="btn-secondary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium">
+                  Previous
+                </button>
+                <button id="btnTestNext" type="button" class="btn-primary px-4 py-2 rounded-xl text-xs sm:text-sm font-medium">
+                  Next
+                </button>
               </div>
             </div>
+          </div>
 
-            <!-- BACK FACE -->
-            <div id="cardBackFace" class="flashcard-face flashcard-back surface-card shadow-xl flex flex-col justify-between overflow-hidden">
-              <div id="backAccentStrip" class="grad-13 px-6 py-3.5 text-white flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span id="backGroupLabel" class="text-xs font-extrabold uppercase tracking-wider truncate">Section</span>
-                  <span class="opacity-60">•</span>
-                  <span id="backCatLabel" class="text-xs font-semibold opacity-95 truncate">Category</span>
-                </div>
-                <span class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full shrink-0">Explanation</span>
+          <!-- Question Palette -->
+          <aside class="lg:col-span-4 surface-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-muted">Question Palette</h3>
+              <span id="runnerAnsweredCount" class="text-xs text-subtle">0 / 0 answered</span>
+            </div>
+            <div id="runnerPalette" class="grid grid-cols-5 gap-2"></div>
+            <div class="pt-3 border-t border-subtle grid grid-cols-2 gap-2 text-[11px] text-muted">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--text-primary);"></span>
+                <span>Answered</span>
               </div>
-
-              <div class="p-6 sm:p-7 space-y-4 flex-1">
-                <div class="p-4 rounded-2xl bg-indigo-50/90 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30">
-                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-300 mb-1">Direct Answer</div>
-                  <div id="backHeadline" class="text-base sm:text-lg font-extrabold leading-snug"></div>
-                </div>
-
-                <div class="space-y-1.5">
-                  <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-muted">
-                    <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-500"></i>
-                    <span>Clear Concept Explanation</span>
-                  </div>
-                  <p id="backExplanation" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 dark:text-slate-200"></p>
-                </div>
-
-                <div id="backFormulaWrap" class="p-3.5 rounded-xl surface-soft space-y-1">
-                  <div class="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                    <i data-lucide="sigma" class="w-3.5 h-3.5 text-teal-500"></i>
-                    <span id="backFormulaTitle">Key Formula / Equation</span>
-                  </div>
-                  <div id="backFormula" class="font-chem text-xs sm:text-sm font-semibold text-slate-900 dark:text-teal-200 leading-relaxed whitespace-pre-line"></div>
-                </div>
-
-                <div id="backImageWrap" class="hidden rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700/80 surface-soft">
-                  <div class="relative">
-                    <img id="backImage" src="" alt="Laboratory Reaction Observation" class="w-full max-h-60 object-cover block" loading="lazy" />
-                    <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-900/75 text-white backdrop-blur-sm flex items-center gap-1">
-                      <i data-lucide="camera" class="w-3 h-3 text-amber-300"></i>
-                      Lab Observation
-                    </span>
-                  </div>
-                  <p id="backImageCaption" class="px-3.5 py-2 text-xs text-muted font-medium"></p>
-                </div>
-
-                <div id="backExceptionWrap" class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300/80 dark:border-amber-500/30 space-y-1">
-                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
-                    <span>Key Exception / JEE Trap</span>
-                  </div>
-                  <p id="backException" class="text-xs sm:text-sm text-amber-950 dark:text-amber-100 leading-relaxed"></p>
-                </div>
-
-                <div class="flex items-start gap-2 pt-1 text-xs sm:text-sm text-muted">
-                  <i data-lucide="zap" class="w-4 h-4 text-fuchsia-500 shrink-0 mt-0.5"></i>
-                  <div><span class="font-bold text-slate-800 dark:text-slate-100">Quick Hook:</span> <span id="backHook"></span></div>
-                </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--warning);"></span>
+                <span>Marked</span>
               </div>
-
-              <div class="px-6 py-3 surface-soft border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-muted">
-                <span>Tap card to flip back to question</span>
-                <span id="backStatusPill" class="px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Unrated</span>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm border border-subtle" style="background-color: var(--bg-surface-soft);"></span>
+                <span>Unanswered</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm" style="border: 2px solid var(--accent);"></span>
+                <span>Current</span>
               </div>
             </div>
+          </aside>
+        </div>
+      </div>
 
+      <!-- 3. Test Result & Solution Review -->
+      <div id="testResultView" class="hidden space-y-6">
+        <div class="surface-card rounded-2xl p-6 sm:p-7 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="text-xs font-medium uppercase tracking-wider text-subtle">Test Summary</div>
+              <h2 id="resultTestTitle" class="font-serif-editorial text-2xl font-medium mt-0.5">Quiz Results</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnRetakeTest" type="button" class="btn-secondary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-1.5">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Retake</span>
+              </button>
+              <button id="btnBackToTests" type="button" class="btn-primary px-4 py-2 rounded-xl text-xs sm:text-sm font-medium">
+                Back to Tests
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="surface-soft rounded-xl p-3.5">
+              <div class="text-[11px] text-muted">Score</div>
+              <div id="resScore" class="font-serif-editorial text-2xl font-medium mt-0.5">0 / 0</div>
+            </div>
+            <div class="surface-soft rounded-xl p-3.5">
+              <div class="text-[11px] text-muted">Accuracy</div>
+              <div id="resAccuracy" class="font-serif-editorial text-2xl font-medium mt-0.5">0%</div>
+            </div>
+            <div class="surface-soft rounded-xl p-3.5">
+              <div class="text-[11px] text-muted">Correct</div>
+              <div id="resCorrect" class="font-serif-editorial text-2xl font-medium mt-0.5" style="color: var(--success);">0</div>
+            </div>
+            <div class="surface-soft rounded-xl p-3.5">
+              <div class="text-[11px] text-muted">Incorrect</div>
+              <div id="resWrong" class="font-serif-editorial text-2xl font-medium mt-0.5" style="color: var(--danger);">0</div>
+            </div>
+            <div class="surface-soft rounded-xl p-3.5 col-span-2 sm:col-span-1">
+              <div class="text-[11px] text-muted">Time Taken</div>
+              <div id="resTime" class="font-serif-editorial text-2xl font-medium mt-0.5">0:00</div>
+            </div>
           </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-          <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-            <button id="btnPrev" type="button" class="px-4 py-2.5 rounded-xl surface-card font-bold text-sm hover:border-indigo-400 transition flex items-center gap-1.5">
-              <i data-lucide="chevron-left" class="w-4 h-4"></i>
-              <span>Prev</span>
-            </button>
-            <button id="btnFlip" type="button" class="px-5 py-2.5 rounded-xl grad-all text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center gap-1.5">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              <span>Flip Card</span>
-            </button>
-            <button id="btnNext" type="button" class="px-4 py-2.5 rounded-xl surface-card font-bold text-sm hover:border-indigo-400 transition flex items-center gap-1.5">
-              <span>Next</span>
-              <i data-lucide="chevron-right" class="w-4 h-4"></i>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-            <button id="btnMarkReview" type="button" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/50 hover:bg-amber-500 hover:text-white font-bold text-sm transition flex items-center justify-center gap-1.5">
-              <i data-lucide="repeat" class="w-4 h-4"></i>
-              <span>Needs Review</span>
-            </button>
-            <button id="btnMarkMastered" type="button" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/50 hover:bg-emerald-500 hover:text-white font-bold text-sm transition flex items-center justify-center gap-1.5">
-              <i data-lucide="check" class="w-4 h-4"></i>
-              <span>Got It!</span>
-            </button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-serif-editorial text-xl font-medium">Detailed Solutions</h3>
+          <div id="resultFilterPills" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-res-filter="all" class="px-3 py-1 rounded-lg text-xs font-medium btn-primary">All</button>
+            <button type="button" data-res-filter="wrong" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Incorrect</button>
+            <button type="button" data-res-filter="unattempted" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Unattempted</button>
+            <button type="button" data-res-filter="correct" class="px-3 py-1 rounded-lg text-xs font-medium btn-secondary">Correct</button>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- ALL-CARDS BROWSE GRID VIEW -->
-    <section id="gridView" class="hidden space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 id="gridCountTitle" class="text-sm sm:text-base font-bold text-muted">Showing flashcards</h2>
-        <button id="btnExpandAll" type="button" class="text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-          Expand All Explanations
-        </button>
+        <div id="resultReviewList" class="space-y-4"></div>
       </div>
-      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
     </section>
 
   </main>
 
   <!-- Chapter Hub Modal -->
-  <div id="chapterModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="surface-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-pop">
+  <div id="chapterModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl max-w-md w-full p-6 space-y-4 animate-fade">
       <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <img src="./logo.png" alt="OrbitDeck" class="w-8 h-8 rounded-lg object-cover" />
-          <h3 class="font-extrabold text-base">OrbitDeck Chapter Hub</h3>
-        </div>
-        <button id="btnCloseChapterModal" type="button" class="p-1.5 rounded-lg surface-soft text-muted hover:text-slate-900 dark:hover:text-white">
+        <h3 class="font-serif-editorial text-lg font-medium">Switch Chapter</h3>
+        <button id="btnCloseChapterModal" type="button" class="btn-ghost p-1.5 rounded-lg">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <p class="text-sm text-muted leading-relaxed">
-        Jump straight to any live JEE chapter below. Your mastery progress and starred cards are saved per chapter in your browser cache.
-      </p>
-      <div id="chapterHubList" class="space-y-2 text-xs"></div>
-      <p class="text-xs text-muted">
-        Want another chapter (d &amp; f-Block, EMI &amp; AC Circuits, Organic Chemistry)? Just ask and OrbitDeck updates live.
-      </p>
+      <div id="chapterHubList" class="space-y-2 text-xs max-h-80 overflow-y-auto pr-1"></div>
     </div>
   </div>
 
   <!-- Reset Confirmation Modal -->
-  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="surface-card rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-pop">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-          <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <h3 class="font-extrabold text-base">Reset Study Progress?</h3>
-          <p class="text-xs text-muted">Clears Mastered, Needs Review, and Starred marks for the active chapter.</p>
-        </div>
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl max-w-sm w-full p-6 space-y-4 animate-fade">
+      <div class="space-y-1.5">
+        <h3 class="font-serif-editorial text-lg font-medium">Reset Chapter Progress?</h3>
+        <p class="text-xs sm:text-sm text-muted leading-relaxed">
+          This clears Mastered, Needs Review, and Starred marks for the currently active flashcard chapter.
+        </p>
       </div>
-      <div class="flex items-center justify-end gap-2 pt-2">
-        <button id="btnCancelReset" type="button" class="px-4 py-2 rounded-xl surface-soft text-sm font-semibold hover:opacity-80 transition">Cancel</button>
-        <button id="btnConfirmReset" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition">Reset Chapter</button>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnCancelReset" type="button" class="btn-secondary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium">Cancel</button>
+        <button id="btnConfirmReset" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-white" style="background-color: var(--danger);">Reset Chapter</button>
       </div>
     </div>
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-all duration-300">
-    Saved!
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-250" style="background-color: var(--text-primary); color: var(--bg-page);">
+    Saved
   </div>
 
   <script src="./app.js" defer></script>
