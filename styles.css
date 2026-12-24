@@ -319,3 +319,103 @@ sup { top: -0.42em; }
 .animate-fade {
   animation: fadeIn 0.22s ease-out forwards;
 }
+
+/* Auth Lock Gate */
+html:not(.is-unlocked) #appShell {
+  display: none !important;
+}
+html.is-unlocked #authGate {
+  display: none !important;
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+.animate-shake {
+  animation: shakeX 0.34s ease-in-out;
+}
+
+/* Swipeable Card Stack */
+.swipe-deck-wrap {
+  position: relative;
+  padding-bottom: 14px;
+  touch-action: pan-y;
+}
+
+.next-card-underlay {
+  position: absolute;
+  inset: 0 0 14px 0;
+  min-height: 410px;
+  transform: translateY(12px) scale(0.955);
+  opacity: 0.58;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+  z-index: 1;
+}
+
+.swipe-card-shell {
+  position: relative;
+  z-index: 10;
+  will-change: transform, opacity;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.swipe-card-shell.is-dragging {
+  cursor: grabbing;
+  transition: none !important;
+}
+
+.swipe-card-shell.is-returning {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.swipe-card-shell.is-flying-right {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  transform: translateX(125%) rotate(16deg) !important;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.swipe-card-shell.is-flying-left {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  transform: translateX(-125%) rotate(-16deg) !important;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.swipe-stamp {
+  position: absolute;
+  top: 22px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0;
+  transition: opacity 0.1s linear;
+  backdrop-filter: blur(6px);
+}
+
+.swipe-stamp-right {
+  left: 22px;
+  background-color: var(--success-soft);
+  color: var(--success);
+  border: 1px solid var(--success);
+  transform: rotate(-6deg);
+}
+
+.swipe-stamp-left {
+  right: 22px;
+  background-color: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid var(--warning);
+  transform: rotate(6deg);
+}
