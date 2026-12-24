@@ -1,0 +1,128 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap');
+
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-surface: #ffffff;
+      --bg-surface-soft: #f8fafc;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --border-subtle: #e2e8f0;
+    }
+
+    html.dark {
+      --bg-page: #0b1120;
+      --bg-surface: #131c31;
+      --bg-surface-soft: #1b2742;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --border-subtle: #24324f;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-chem {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .bg-mesh {
+      background-image:
+        radial-gradient(at 8% 12%, rgba(99, 102, 241, 0.14) 0px, transparent 45%),
+        radial-gradient(at 92% 10%, rgba(244, 63, 94, 0.12) 0px, transparent 42%),
+        radial-gradient(at 80% 88%, rgba(20, 184, 166, 0.12) 0px, transparent 45%),
+        radial-gradient(at 15% 85%, rgba(245, 158, 11, 0.10) 0px, transparent 45%);
+    }
+
+    html.dark .bg-mesh {
+      background-image:
+        radial-gradient(at 8% 12%, rgba(99, 102, 241, 0.20) 0px, transparent 48%),
+        radial-gradient(at 92% 10%, rgba(244, 63, 94, 0.15) 0px, transparent 45%),
+        radial-gradient(at 80% 88%, rgba(20, 184, 166, 0.14) 0px, transparent 48%),
+        radial-gradient(at 15% 85%, rgba(168, 85, 247, 0.14) 0px, transparent 48%);
+    }
+
+    .perspective-1200 { perspective: 1400px; }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 430px;
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flashcard-inner.is-flipped { transform: rotateY(180deg); }
+
+    .flashcard-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.5rem;
+    }
+
+    .flashcard-front {
+      position: relative;
+      z-index: 2;
+      min-height: 430px;
+    }
+
+    .flashcard-back {
+      position: absolute;
+      inset: 0;
+      transform: rotateY(180deg);
+      min-height: 430px;
+      overflow-y: auto;
+    }
+
+    .flashcard-inner.is-flipped .flashcard-front { position: absolute; inset: 0; }
+    .flashcard-inner.is-flipped .flashcard-back { position: relative; }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+
+    .grad-13 { background: linear-gradient(135deg, #e11d48 0%, #f97316 100%); }
+    .grad-14 { background: linear-gradient(135deg, #059669 0%, #0d9488 100%); }
+    .grad-15 { background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%); }
+    .grad-16 { background: linear-gradient(135deg, #d97706 0%, #ea580c 100%); }
+    .grad-17 { background: linear-gradient(135deg, #c026d3 0%, #7c3aed 100%); }
+    .grad-18 { background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%); }
+    .grad-all { background: linear-gradient(135deg, #4f46e5 0%, #ec4899 100%); }
+
+    .surface-card { background-color: var(--bg-surface); border: 1px solid var(--border-subtle); }
+    .surface-soft { background-color: var(--bg-surface-soft); border: 1px solid var(--border-subtle); }
+    .text-muted { color: var(--text-secondary); }
+    sub, sup {
+  font-size: 0.74em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+sub { bottom: -0.22em; }
+sup { top: -0.42em; }
+
+    .card-dots { position: relative; overflow: hidden; }
+    .card-dots::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.20) 1.2px, transparent 1.2px);
+      background-size: 18px 18px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .card-dots > * { position: relative; z-index: 1; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(6px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop { animation: popIn 0.28s ease-out forwards; }
