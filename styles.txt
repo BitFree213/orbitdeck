@@ -419,3 +419,129 @@ html.is-unlocked #authGate {
   border: 1px solid var(--warning);
   transform: rotate(6deg);
 }
+
+/* Card Top Colour Bars (All Cards & Deck) */
+.card-top-bar {
+  height: 4px;
+  width: 100%;
+  flex-shrink: 0;
+}
+.card-top-bar.grad-13 { background: #c96a52; }
+.card-top-bar.grad-14 { background: #4c8570; }
+.card-top-bar.grad-15 { background: #4e7396; }
+.card-top-bar.grad-16 { background: #b88446; }
+.card-top-bar.grad-17 { background: #876696; }
+.card-top-bar.grad-18 { background: #5e6aa3; }
+.card-top-bar.grad-all { background: var(--accent); }
+
+/* ========== VIBRANT CLASSIC THEME OVERRIDES ========== */
+html.theme-vibrant {
+  --bg-page: #f4f6fb;
+  --bg-surface: #ffffff;
+  --bg-surface-soft: #f1f5f9;
+  --bg-surface-hover: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #64748b;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.10);
+  --accent-border: rgba(79, 70, 229, 0.30);
+}
+
+html.theme-vibrant.dark {
+  --bg-page: #0b1120;
+  --bg-surface: #131c31;
+  --bg-surface-soft: #1b2742;
+  --bg-surface-hover: #243354;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
+  --border-subtle: #24324f;
+  --border-strong: #33456b;
+  --accent: #818cf8;
+  --accent-hover: #6366f1;
+  --accent-soft: rgba(129, 140, 248, 0.16);
+  --accent-border: rgba(129, 140, 248, 0.36);
+}
+
+html.theme-vibrant body {
+  background-image:
+    radial-gradient(at 8% 12%, rgba(99, 102, 241, 0.14) 0px, transparent 45%),
+    radial-gradient(at 92% 10%, rgba(244, 63, 94, 0.12) 0px, transparent 42%),
+    radial-gradient(at 80% 88%, rgba(20, 184, 166, 0.12) 0px, transparent 45%),
+    radial-gradient(at 15% 85%, rgba(245, 158, 11, 0.10) 0px, transparent 45%);
+}
+
+html.theme-vibrant.dark body {
+  background-image:
+    radial-gradient(at 8% 12%, rgba(99, 102, 241, 0.20) 0px, transparent 48%),
+    radial-gradient(at 92% 10%, rgba(244, 63, 94, 0.15) 0px, transparent 45%),
+    radial-gradient(at 80% 88%, rgba(20, 184, 166, 0.14) 0px, transparent 48%),
+    radial-gradient(at 15% 85%, rgba(168, 85, 247, 0.14) 0px, transparent 48%);
+}
+
+html.theme-vibrant .site-header {
+  background-color: rgba(255, 255, 255, 0.84);
+}
+html.theme-vibrant.dark .site-header {
+  background-color: rgba(11, 17, 32, 0.84);
+}
+
+html.theme-vibrant .font-serif-editorial {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+}
+
+html.theme-vibrant .btn-primary {
+  background: linear-gradient(135deg, #4f46e5 0%, #ec4899 100%);
+  color: #ffffff;
+}
+
+html.theme-vibrant .grad-13 { background: linear-gradient(135deg, #e11d48 0%, #f97316 100%); }
+html.theme-vibrant .grad-14 { background: linear-gradient(135deg, #059669 0%, #0d9488 100%); }
+html.theme-vibrant .grad-15 { background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%); }
+html.theme-vibrant .grad-16 { background: linear-gradient(135deg, #d97706 0%, #ea580c 100%); }
+html.theme-vibrant .grad-17 { background: linear-gradient(135deg, #c026d3 0%, #7c3aed 100%); }
+html.theme-vibrant .grad-18 { background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%); }
+html.theme-vibrant .grad-all { background: linear-gradient(135deg, #4f46e5 0%, #ec4899 100%); }
+
+html.theme-vibrant .card-top-bar {
+  height: 6px;
+}
+
+/* Vibrant Flashcard Front Face */
+html.theme-vibrant #cardFrontFace.vibrant-face {
+  color: #ffffff;
+  border-color: transparent;
+}
+html.theme-vibrant #cardFrontFace.vibrant-face #frontAccentBar {
+  display: none;
+}
+html.theme-vibrant #cardFrontFace.vibrant-face .badge-neutral,
+html.theme-vibrant #cardFrontFace.vibrant-face .badge-accent {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+html.theme-vibrant #cardFrontFace.vibrant-face .text-muted,
+html.theme-vibrant #cardFrontFace.vibrant-face .text-subtle {
+  color: rgba(255, 255, 255, 0.85);
+}
+html.theme-vibrant #cardFrontFace.vibrant-face .border-subtle {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+html.theme-vibrant #cardFrontFace.vibrant-face .btn-ghost {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+html.theme-vibrant #cardFrontFace.vibrant-face .btn-ghost:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+html.theme-vibrant #cardFrontFace.vibrant-face #frontHintBox {
+  background-color: rgba(15, 23, 42, 0.28);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
