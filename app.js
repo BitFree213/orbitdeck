@@ -1,8 +1,14 @@
 let CHAPTERS = [];
+let TESTS = [];
+
 const STORAGE_KEY = "orbitdeck_progress_v1";
 const LEGACY_STORAGE_KEY = "pblock_flashcards_v1";
+const TEST_STORAGE_KEY = "orbitdeck_tests_v1";
 
 let state = {
+  page: "home", // "home" | "flashcards" | "tests"
+  homeSubject: "all",
+  testSubject: "all",
   chapterId: "p-block",
   section: "all",
   category: "all",
@@ -16,8 +22,59 @@ let state = {
   orders: {},
   progress: {},
   starred: {},
-  darkMode: false
+  darkMode: false,
+  testHistory: {} // { [testId]: { bestScore, maxScore, lastAttempt: { ... } } }
 };
+
+let activeTest = {
+  test: null,
+  qIndex: 0,
+  answers: {}, // { [qId]: index (number) or string (numerical) }
+  flagged: {},
+  secondsLeft: 0,
+  elapsedSeconds: 0,
+  timerId: null,
+  resultFilter: "all",
+  lastResult: null
+};
+
+/* ---------- Utilities ---------- */
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatMath(str) {
+  let out = escapeHtml(str);
+  out = out.replace(/Δ_egH/g, "Δ<sub>eg</sub>H");
+  out = out.replace(/Δ_hydH/g, "Δ<sub>hyd</sub>H");
+  out = out.replace(/Δ_fH/g, "Δ<sub>f</sub>H");
+  out = out.replace(/_\{([^}]+)\}/g, "<sub>$1</sub>");
+  out = out.replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>");
+  out = out.replace(/_\(([^)]+)\)/g, "<sub>$1</sub>");
+  out = out.replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>");
+  out = out.replace(/_(X-ray|[A-Za-z0-9]+)/g, "<sub>$1</sub>");
+  out = out.replace(/\^([∞πA-Za-z0-9+-]+)/g, "<sup>$1</sup>");
+  return out;
+}
+
+function subjectAccentClass(subject) {
+  const s = (subject || "").toLowerCase();
+  if (s.includes("chem")) return "accent-chem";
+  if (s.includes("phys")) return "accent-phys";
+  if (s.includes("math")) return "accent-math";
+  return "accent-default";
+}
+
+function formatTime(totalSeconds) {
+  const mins = Math.floor(Math.max(0, totalSeconds) / 60);
+  const secs = Math.max(0, totalSeconds) % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
 
 function getActiveChapter() {
   return CHAPTERS.find(c => c.id === state.chapterId) || CHAPTERS[0];
@@ -35,6 +92,8 @@ function ensureOrder(ch) {
   return state.orders[ch.id];
 }
 
+/* ---------- Persistence ---------- */
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
@@ -48,6 +107,11 @@ function loadState() {
       }
       if (parsed.orders && typeof parsed.orders === "object") state.orders = parsed.orders;
       if (typeof parsed.currentIndex === "number" && parsed.currentIndex >= 0) state.currentIndex = parsed.currentIndex;
+    }
+    const rawTests = localStorage.getItem(TEST_STORAGE_KEY);
+    if (rawTests) {
+      const parsedTests = JSON.parse(rawTests);
+      if (parsedTests && typeof parsedTests === "object") state.testHistory = parsedTests;
     }
   } catch (e) { /* storage unavailable */ }
 }
@@ -65,6 +129,12 @@ function saveState() {
   } catch (e) { /* ignore */ }
 }
 
+function saveTestHistory() {
+  try {
+    localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify(state.testHistory));
+  } catch (e) { /* ignore */ }
+}
+
 function applyTheme() {
   document.documentElement.classList.toggle("dark", state.darkMode);
   const icon = document.getElementById("themeIcon");
@@ -77,6 +147,7 @@ function applyTheme() {
 let toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("opacity-0", "translate-y-2");
   el.classList.add("opacity-100", "translate-y-0");
@@ -84,11 +155,128 @@ function showToast(msg) {
   toastTimer = setTimeout(() => {
     el.classList.add("opacity-0", "translate-y-2");
     el.classList.remove("opacity-100", "translate-y-0");
-  }, 2100);
+  }, 2000);
 }
+
+/* ---------- Navigation ---------- */
+
+function setPage(pageName) {
+  if (activeTest.timerId && pageName !== "tests") {
+    clearInterval(activeTest.timerId);
+    activeTest.timerId = null;
+  }
+  state.page = pageName;
+  ["home", "flashcards", "tests"].forEach(p => {
+    const view = document.getElementById(`${p}View`);
+    const nav = document.getElementById(`nav${p.charAt(0).toUpperCase() + p.slice(1)}`);
+    if (view) view.classList.toggle("hidden", p !== pageName);
+    if (nav) nav.classList.toggle("is-active", p === pageName);
+  });
+
+  const resetBtn = document.getElementById("btnResetModal");
+  if (resetBtn) resetBtn.classList.toggle("hidden", pageName !== "flashcards");
+
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- Home Page Rendering ---------- */
+
+function renderHome() {
+  const hr = new Date().getHours();
+  const greeting = hr < 12 ? "Good morning — ready to study?" : hr < 18 ? "Good afternoon — ready to study?" : "Good evening — ready to study?";
+  document.getElementById("homeGreeting").textContent = greeting;
+
+  const activeCh = getActiveChapter();
+  if (activeCh) {
+    document.getElementById("btnHomeContinueLabel").textContent = `Continue ${activeCh.title}`;
+  }
+
+  const totalCards = CHAPTERS.reduce((s, c) => s + c.cards.length, 0);
+  let mastered = 0, review = 0, starred = 0;
+  CHAPTERS.forEach(ch => {
+    ch.cards.forEach(c => {
+      if (state.progress[c.id] === "mastered") mastered++;
+      else if (state.progress[c.id] === "review") review++;
+      if (state.starred[c.id]) starred++;
+    });
+  });
+
+  document.getElementById("homeStatMastered").textContent = `${mastered} / ${totalCards}`;
+  document.getElementById("homeMasteryBar").style.width = `${totalCards ? (mastered / totalCards) * 100 : 0}%`;
+  document.getElementById("homeStatReview").textContent = String(review);
+  document.getElementById("homeStatStarred").textContent = String(starred);
+
+  const attemptedIds = Object.keys(state.testHistory);
+  document.getElementById("homeStatTests").textContent = String(attemptedIds.length);
+  if (attemptedIds.length) {
+    const avgAcc = Math.round(
+      attemptedIds.reduce((sum, id) => sum + (state.testHistory[id].lastAttempt?.accuracy || 0), 0) / attemptedIds.length
+    );
+    document.getElementById("homeStatTestsSub").textContent = `Avg. accuracy ${avgAcc}%`;
+  } else {
+    document.getElementById("homeStatTestsSub").textContent = `${TESTS.length} quiz${TESTS.length === 1 ? "" : "zes"} ready`;
+  }
+
+  document.getElementById("homeLibrarySubtitle").textContent = `${CHAPTERS.length} chapters • ${totalCards} high-yield cards`;
+
+  // Subject filter button styles
+  document.querySelectorAll("#homeSubjectFilters button[data-home-subject]").forEach(btn => {
+    const isSelected = btn.getAttribute("data-home-subject") === state.homeSubject;
+    btn.className = `px-3 py-1 rounded-lg text-xs font-medium ${isSelected ? "btn-primary" : "btn-secondary"}`;
+  });
+
+  const filteredChapters = state.homeSubject === "all"
+    ? CHAPTERS
+    : CHAPTERS.filter(c => c.subject === state.homeSubject);
+
+  const grid = document.getElementById("homeChaptersGrid");
+  grid.innerHTML = filteredChapters.map(ch => {
+    const done = ch.cards.filter(c => state.progress[c.id] === "mastered").length;
+    const pct = ch.cards.length ? Math.round((done / ch.cards.length) * 100) : 0;
+    const accent = subjectAccentClass(ch.subject);
+    return `
+      <button type="button" data-open-chapter="${ch.id}" class="surface-interactive rounded-2xl overflow-hidden text-left flex flex-col justify-between">
+        <div class="accent-bar ${accent}"></div>
+        <div class="p-5 space-y-4 flex-1 flex flex-col justify-between w-full">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-medium uppercase tracking-wider text-subtle">${escapeHtml(ch.subject)}</span>
+              <span class="text-xs text-muted">${ch.cards.length} cards</span>
+            </div>
+            <h3 class="font-serif-editorial text-lg font-medium leading-snug">${escapeHtml(ch.title)}</h3>
+          </div>
+          <div class="space-y-1.5 w-full">
+            <div class="flex items-center justify-between text-xs text-muted">
+              <span>${done} / ${ch.cards.length} mastered</span>
+              <span>${pct}%</span>
+            </div>
+            <div class="w-full h-1 rounded-full overflow-hidden" style="background-color: var(--bg-surface-soft);">
+              <div class="h-full transition-all duration-500" style="width: ${pct}%; background-color: var(--success);"></div>
+            </div>
+          </div>
+        </div>
+      </button>
+    `;
+  }).join("");
+
+  // Tests Preview on Home
+  const preview = document.getElementById("homeTestsPreview");
+  if (!TESTS.length) {
+    preview.innerHTML = `
+      <div class="col-span-full surface-soft rounded-2xl p-6 text-center text-sm text-muted">
+        No quizzes added yet. Ask Gemini to add a JEE quiz on any topic.
+      </div>`;
+  } else {
+    preview.innerHTML = TESTS.slice(0, 2).map(t => renderTestCardHtml(t)).join("");
+  }
+}
+
+/* ---------- Flashcards Logic & Rendering ---------- */
 
 function getFilteredCards() {
   const ch = getActiveChapter();
+  if (!ch) return [];
   const order = ensureOrder(ch);
   const cardMap = new Map(ch.cards.map(c => [c.id, c]));
   const ordered = order.map(id => cardMap.get(id)).filter(Boolean);
@@ -117,44 +305,14 @@ function getFilteredCards() {
   });
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function formatMath(str) {
-  let out = escapeHtml(str);
-  // 1. Special thermodynamics notation (Δ_egH → Δ<sub>eg</sub>H)
-  out = out.replace(/Δ_egH/g, "Δ<sub>eg</sub>H");
-  out = out.replace(/Δ_hydH/g, "Δ<sub>hyd</sub>H");
-  out = out.replace(/Δ_fH/g, "Δ<sub>f</sub>H");
-  // 2. Braced subscripts/superscripts: _{...} and ^{...}
-  out = out.replace(/_\{([^}]+)\}/g, "<sub>$1</sub>");
-  out = out.replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>");
-  // 3. Parenthesized subscripts/superscripts: _(...) and ^(...)
-  out = out.replace(/_\(([^)]+)\)/g, "<sub>$1</sub>");
-  out = out.replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>");
-  // 4. Plain token subscripts (e.g., I_d, Φ_E, E_rms, v_X-ray, u_avg, P_rad)
-  out = out.replace(/_(X-ray|[A-Za-z0-9]+)/g, "<sub>$1</sub>");
-  // 5. Single-token superscripts (e.g., ^∞, ^π, ^q)
-  out = out.replace(/\^([∞πA-Za-z0-9+-]+)/g, "<sup>$1</sup>");
-  return out;
-}
-
 function renderChapterControls() {
   const ch = getActiveChapter();
-  const totalAll = CHAPTERS.reduce((acc, c) => acc + c.cards.length, 0);
-  document.getElementById("headerChapterSubtitle").textContent = ch.subtitle;
-  document.getElementById("chapterCountLabel").textContent = `${CHAPTERS.length} Chapters Live • ${totalAll} Cards`;
-  document.getElementById("searchInput").placeholder = ch.searchPlaceholder;
-  document.getElementById("backFormulaTitle").textContent = ch.formulaTitle;
+  document.getElementById("searchInput").placeholder = ch.searchPlaceholder || "Search cards, formulas, exceptions...";
+  document.getElementById("backFormulaTitle").textContent = ch.formulaTitle || "Key Formula / Equation";
 
   const select = document.getElementById("chapterSelect");
   select.innerHTML = CHAPTERS.map(c =>
-    `<option value="${c.id}" ${c.id === ch.id ? "selected" : ""}>${c.subject} — ${c.title} • ${c.cards.length} Cards</option>`
+    `<option value="${c.id}" ${c.id === ch.id ? "selected" : ""}>${escapeHtml(c.subject)} — ${escapeHtml(c.title)} (${c.cards.length})</option>`
   ).join("");
 
   const catSelect = document.getElementById("categoryFilter");
@@ -166,13 +324,13 @@ function renderChapterControls() {
     const done = c.cards.filter(card => state.progress[card.id] === "mastered").length;
     const active = c.id === ch.id;
     return `
-      <button type="button" data-switch-chapter="${c.id}" class="w-full text-left flex items-center justify-between p-3 rounded-xl transition ${active ? "bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-300 dark:border-indigo-500/40" : "surface-soft hover:border-indigo-400"}">
-        <div>
-          <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(c.subject)} • ${escapeHtml(c.title)}</div>
-          <div class="text-[11px] text-muted">${done}/${c.cards.length} mastered</div>
+      <button type="button" data-switch-chapter="${c.id}" class="w-full text-left flex items-center justify-between p-3 rounded-xl transition ${active ? "badge-accent" : "surface-soft hover:opacity-90"}">
+        <div class="min-w-0 pr-2">
+          <div class="font-medium truncate" style="color: var(--text-primary);">${escapeHtml(c.title)}</div>
+          <div class="text-[11px] text-muted">${escapeHtml(c.subject)} &middot; ${done}/${c.cards.length} mastered</div>
         </div>
-        <span class="px-2.5 py-0.5 rounded-full ${active ? "bg-indigo-600 text-white" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"} font-bold shrink-0">
-          ${active ? "Active" : `${c.cards.length} Cards`}
+        <span class="text-[11px] font-medium shrink-0 ${active ? "" : "text-muted"}">
+          ${active ? "Active" : `${c.cards.length} cards`}
         </span>
       </button>`;
   }).join("");
@@ -189,11 +347,11 @@ function renderStats() {
   });
 
   const pct = total ? Math.round((mastered / total) * 100) : 0;
-  document.getElementById("statTotalBadge").innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> ${total} High-Yield Cards`;
-  document.getElementById("statMastered").innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> ${mastered} Mastered`;
-  document.getElementById("statReview").innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5"></i> ${review} Needs Review`;
-  document.getElementById("statStarred").innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5"></i> ${starred} Starred`;
-  document.getElementById("masteryPercentText").textContent = `${pct}% Mastered (${mastered}/${total})`;
+  document.getElementById("statTotalBadge").textContent = `${total} Cards`;
+  document.getElementById("statMastered").textContent = `${mastered} Mastered`;
+  document.getElementById("statReview").textContent = `${review} Review`;
+  document.getElementById("statStarred").textContent = `${starred} Starred`;
+  document.getElementById("masteryPercentText").textContent = `${pct}% mastered`;
   document.getElementById("barMastered").style.width = `${total ? (mastered / total) * 100 : 0}%`;
   document.getElementById("barReview").style.width = `${total ? (review / total) * 100 : 0}%`;
 }
@@ -204,9 +362,9 @@ function renderSectionPills() {
   const allActive = state.section === "all";
 
   const pillsHtml = [
-    `<button data-section="all" class="section-pill shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${allActive ? "grad-all text-white shadow-md scale-[1.02]" : "surface-card hover:border-indigo-400"}">
-      <span>${escapeHtml(ch.allLabel)}</span>
-      <span class="text-[11px] px-1.5 py-0.5 rounded-md ${allActive ? "bg-white/20" : "opacity-75"}">${ch.cards.length}</span>
+    `<button data-section="all" class="px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${allActive ? "btn-primary" : "btn-secondary"}">
+      <span>${escapeHtml(ch.allLabel || "All Sections")}</span>
+      <span class="opacity-70">${ch.cards.length}</span>
     </button>`
   ];
 
@@ -214,10 +372,9 @@ function renderSectionPills() {
     const count = ch.cards.filter(c => c.section === sec.key).length;
     const active = state.section === sec.key;
     pillsHtml.push(`
-      <button data-section="${sec.key}" class="section-pill shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${active ? `${sec.grad} text-white shadow-md scale-[1.02]` : "surface-card hover:border-indigo-400"}">
-        <span class="w-2.5 h-2.5 rounded-full ${active ? "bg-white" : sec.dot}"></span>
+      <button data-section="${sec.key}" class="px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${active ? "btn-primary" : "btn-secondary"}">
         <span>${escapeHtml(sec.short)}</span>
-        <span class="text-[11px] ${active ? "bg-white/20 px-1.5 py-0.5 rounded-md" : "opacity-75"}">${count}</span>
+        <span class="opacity-70">${count}</span>
       </button>
     `);
   });
@@ -231,17 +388,11 @@ function renderViewToggle() {
   const deckView = document.getElementById("deckView");
   const gridView = document.getElementById("gridView");
 
-  if (state.viewMode === "deck") {
-    btnDeck.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold grad-all text-white shadow-sm transition flex items-center gap-1.5";
-    btnGrid.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-muted hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5";
-    deckView.classList.remove("hidden");
-    gridView.classList.add("hidden");
-  } else {
-    btnGrid.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold grad-all text-white shadow-sm transition flex items-center gap-1.5";
-    btnDeck.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-muted hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5";
-    gridView.classList.remove("hidden");
-    deckView.classList.add("hidden");
-  }
+  const isDeck = state.viewMode === "deck";
+  btnDeck.classList.toggle("is-active", isDeck);
+  btnGrid.classList.toggle("is-active", !isDeck);
+  deckView.classList.toggle("hidden", !isDeck);
+  gridView.classList.toggle("hidden", isDeck);
 }
 
 function renderDeck(filtered) {
@@ -265,23 +416,23 @@ function renderDeck(filtered) {
   const meta = getSectionMeta(ch, card.section);
   const status = state.progress[card.id] || "unseen";
   const isStarred = !!state.starred[card.id];
+  const accent = subjectAccentClass(ch.subject);
 
   document.getElementById("deckCounter").textContent = `Card ${state.currentIndex + 1} of ${filtered.length}`;
 
   const starBtn = document.getElementById("btnStarCurrent");
   const starLabel = document.getElementById("starCurrentLabel");
   if (isStarred) {
-    starBtn.classList.add("border-amber-400", "text-amber-600", "dark:text-amber-300", "bg-amber-50", "dark:bg-amber-500/15");
+    starBtn.classList.add("badge-accent");
     starLabel.textContent = "Starred";
   } else {
-    starBtn.classList.remove("border-amber-400", "text-amber-600", "dark:text-amber-300", "bg-amber-50", "dark:bg-amber-500/15");
+    starBtn.classList.remove("badge-accent");
     starLabel.textContent = "Star";
   }
 
   document.getElementById("flashcardInner").classList.toggle("is-flipped", state.isFlipped);
-
-  const frontFace = document.getElementById("cardFrontFace");
-  frontFace.className = `flashcard-face flashcard-front ${meta.grad} card-dots text-white p-6 sm:p-9 shadow-xl flex flex-col justify-between`;
+  document.getElementById("frontAccentBar").className = `accent-bar ${accent}`;
+  document.getElementById("backAccentStrip").className = `accent-bar ${accent}`;
 
   document.getElementById("frontGroupBadge").textContent = meta.name;
   document.getElementById("frontCatBadge").textContent = card.category;
@@ -293,8 +444,6 @@ function renderDeck(filtered) {
   hintBox.classList.toggle("hidden", !state.showHint);
   document.getElementById("hintBtnLabel").textContent = state.showHint ? "Hide Hint" : "Show Hint";
 
-  const backStrip = document.getElementById("backAccentStrip");
-  backStrip.className = `${meta.grad} px-6 py-3.5 text-white flex items-center justify-between gap-2`;
   document.getElementById("backGroupLabel").textContent = meta.name;
   document.getElementById("backCatLabel").textContent = card.category;
   document.getElementById("backHeadline").innerHTML = formatMath(card.headline);
@@ -319,14 +468,14 @@ function renderDeck(filtered) {
 
   const statusPill = document.getElementById("backStatusPill");
   if (status === "mastered") {
-    statusPill.textContent = "✓ Mastered";
-    statusPill.className = "px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold";
+    statusPill.textContent = "Mastered";
+    statusPill.className = "px-2.5 py-0.5 rounded-md text-xs font-medium badge-success shrink-0";
   } else if (status === "review") {
-    statusPill.textContent = "↻ Needs Review";
-    statusPill.className = "px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 font-bold";
+    statusPill.textContent = "Needs Review";
+    statusPill.className = "px-2.5 py-0.5 rounded-md text-xs font-medium badge-warning shrink-0";
   } else {
     statusPill.textContent = "Unrated";
-    statusPill.className = "px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold";
+    statusPill.className = "px-2.5 py-0.5 rounded-md text-xs font-medium badge-neutral shrink-0";
   }
 }
 
@@ -339,7 +488,7 @@ function renderGrid(filtered) {
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div class="col-span-full surface-card rounded-2xl p-10 text-center space-y-2">
-        <p class="font-bold">No flashcards match these filters.</p>
+        <p class="font-medium">No flashcards match these filters.</p>
         <p class="text-sm text-muted">Clear your search or switch sections to view all cards.</p>
       </div>`;
     return;
@@ -350,83 +499,74 @@ function renderGrid(filtered) {
     const st = state.progress[card.id];
     const star = !!state.starred[card.id];
     const statusBadge = st === "mastered"
-      ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Mastered</span>`
+      ? `<span class="px-2 py-0.5 rounded text-[11px] font-medium badge-success">Mastered</span>`
       : st === "review"
-        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">Review</span>`
+        ? `<span class="px-2 py-0.5 rounded text-[11px] font-medium badge-warning">Review</span>`
         : "";
 
     return `
-      <article class="surface-card rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
-        <div class="${meta.grad} px-4 py-2.5 text-white flex items-center justify-between gap-2">
-          <span class="text-xs font-extrabold tracking-wide">${escapeHtml(meta.short)}</span>
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] font-semibold bg-white/20 px-2 py-0.5 rounded-full">${escapeHtml(card.difficulty)}</span>
-            <button type="button" data-action="star-grid" data-id="${card.id}" class="p-1 rounded-lg hover:bg-white/20 transition" title="Bookmark">
-              <i data-lucide="star" class="w-3.5 h-3.5 ${star ? "fill-amber-300 text-amber-300" : "text-white/80"}"></i>
-            </button>
+      <article class="surface-card rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-subtle">${escapeHtml(meta.short)} &middot; ${escapeHtml(card.category)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${statusBadge}
+              <button type="button" data-action="star-grid" data-id="${card.id}" class="p-1 rounded-md btn-ghost" title="Bookmark">
+                <i data-lucide="star" class="w-3.5 h-3.5" style="${star ? "color: var(--accent); fill: var(--accent);" : ""}"></i>
+              </button>
+            </div>
+          </div>
+
+          <h3 class="font-serif-editorial text-base font-medium leading-snug">${formatMath(card.front)}</h3>
+
+          <div class="grid-answer ${state.expandAllGrid ? "" : "hidden"} pt-3 border-t border-subtle space-y-2.5 text-xs leading-relaxed">
+            <p class="font-medium" style="color: var(--accent);">${formatMath(card.headline)}</p>
+            <p class="text-muted">${formatMath(card.explanation)}</p>
+            <div class="p-2.5 rounded-lg surface-soft font-chem text-[11px] whitespace-pre-line">${formatMath(card.formula)}</div>
+            ${card.image ? `<figure class="rounded-lg overflow-hidden border border-subtle"><img src="${escapeHtml(card.image)}" alt="Lab observation" class="w-full h-36 object-cover" loading="lazy" /><figcaption class="px-2.5 py-1.5 text-[11px] text-muted">${formatMath(card.imageCaption || "")}</figcaption></figure>` : ""}
+            <p class="p-2.5 rounded-lg" style="background-color: var(--warning-soft);"><strong style="color: var(--warning);">Trap:</strong> ${formatMath(card.exception)}</p>
           </div>
         </div>
-        <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-semibold text-muted">${escapeHtml(card.category)}</span>
-              ${statusBadge}
-            </div>
-            <h3 class="font-bold text-sm sm:text-[15px] leading-snug">${formatMath(card.front)}</h3>
-            <div class="grid-answer ${state.expandAllGrid ? "" : "hidden"} pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs leading-relaxed">
-              <p class="font-bold text-indigo-600 dark:text-indigo-300">${formatMath(card.headline)}</p>
-              <p class="text-slate-700 dark:text-slate-300">${formatMath(card.explanation)}</p>
-              <div class="p-2.5 rounded-lg surface-soft font-chem text-[11px] whitespace-pre-line">${formatMath(card.formula)}</div>
-              ${card.image ? `<figure class="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700"><img src="${escapeHtml(card.image)}" alt="Lab observation" class="w-full h-36 object-cover" loading="lazy" /><figcaption class="px-2.5 py-1.5 text-[11px] text-muted">${formatMath(card.imageCaption || "")}</figcaption></figure>` : ""}
-              <p class="p-2 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200"><strong>Trap:</strong> ${formatMath(card.exception)}</p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-            <button type="button" data-action="toggle-grid-ans" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-              ${state.expandAllGrid ? "Hide Explanation" : "Show Explanation"}
-            </button>
-            <button type="button" data-action="open-in-deck" data-idx="${idx}" class="px-2.5 py-1 rounded-lg surface-soft text-xs font-semibold hover:border-indigo-400 transition">
-              Study in Deck →
-            </button>
-          </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-subtle">
+          <button type="button" data-action="toggle-grid-ans" class="text-xs font-medium hover:underline" style="color: var(--accent);">
+            ${state.expandAllGrid ? "Hide Explanation" : "Show Explanation"}
+          </button>
+          <button type="button" data-action="open-in-deck" data-idx="${idx}" class="btn-secondary px-2.5 py-1 rounded-lg text-xs font-medium">
+            Study &rarr;
+          </button>
         </div>
       </article>
     `;
   }).join("");
 }
 
-function renderAll() {
-  if (!CHAPTERS.length) return;
-  renderChapterControls();
-  const filtered = getFilteredCards();
-  renderStats();
-  renderSectionPills();
-  renderOrderButton();
-  renderViewToggle();
-  if (state.viewMode === "deck") {
-    renderDeck(filtered);
-  } else {
-    renderGrid(filtered);
-  }
-  if (window.lucide) lucide.createIcons();
+function isChapterShuffled(ch) {
+  const order = ensureOrder(ch);
+  return ch.cards.some((c, i) => order[i] !== c.id);
 }
 
-function switchChapter(newId) {
+function renderOrderButton() {
+  const btn = document.getElementById("btnUnshuffle");
+  if (!btn) return;
+  const shuffled = isChapterShuffled(getActiveChapter());
+  btn.classList.toggle("badge-accent", shuffled);
+}
+
+function switchChapter(newId, keepFilter = false) {
   if (!CHAPTERS.some(c => c.id === newId)) return;
   state.chapterId = newId;
   state.section = "all";
   state.category = "all";
-  state.statusFilter = "all";
+  if (!keepFilter) state.statusFilter = "all";
   state.search = "";
   state.currentIndex = 0;
   state.isFlipped = false;
   state.showHint = false;
   document.getElementById("searchInput").value = "";
   document.getElementById("btnClearSearch").classList.add("hidden");
-  document.getElementById("statusFilter").value = "all";
+  document.getElementById("statusFilter").value = state.statusFilter;
   saveState();
-  const ch = getActiveChapter();
-  showToast(`Loaded ${ch.title} (${ch.cards.length} cards)`);
   renderAll();
 }
 
@@ -445,31 +585,13 @@ function navigate(delta) {
   renderAll();
 }
 
-function checkSectionCelebration(sectionKey) {
-  const ch = getActiveChapter();
-  const secCards = ch.cards.filter(c => c.section === sectionKey);
-  if (secCards.length && secCards.every(c => state.progress[c.id] === "mastered")) {
-    if (typeof window.confetti === "function") {
-      confetti({ particleCount: 70, spread: 65, origin: { y: 0.7 } });
-    }
-    const meta = getSectionMeta(ch, sectionKey);
-    showToast(`${meta.short} 100% Mastered!`);
-  }
-}
-
 function rateCurrent(status) {
   const filtered = getFilteredCards();
   if (!filtered.length) return;
   const card = filtered[state.currentIndex];
-  const wasMastered = state.progress[card.id] === "mastered";
   state.progress[card.id] = status;
   saveState();
-
-  if (status === "mastered" && !wasMastered) {
-    checkSectionCelebration(card.section);
-  } else {
-    showToast(status === "mastered" ? "Marked as Mastered ✓" : "Added to Needs Review ↻");
-  }
+  showToast(status === "mastered" ? "Marked as Mastered" : "Added to Needs Review");
 
   const nextFiltered = getFilteredCards();
   if (nextFiltered.length > 0) {
@@ -491,26 +613,10 @@ function toggleStar(cardId) {
     showToast("Removed from Starred");
   } else {
     state.starred[cardId] = true;
-    showToast("Saved to Starred ★");
+    showToast("Saved to Starred");
   }
   saveState();
   renderAll();
-}
-
-function isChapterShuffled(ch) {
-  const order = ensureOrder(ch);
-  return ch.cards.some((c, i) => order[i] !== c.id);
-}
-
-function renderOrderButton() {
-  const btn = document.getElementById("btnUnshuffle");
-  if (!btn) return;
-  const shuffled = isChapterShuffled(getActiveChapter());
-  if (shuffled) {
-    btn.className = "px-3.5 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-400/70 text-xs sm:text-sm font-bold hover:bg-teal-600 hover:text-white transition flex items-center gap-1.5";
-  } else {
-    btn.className = "px-3.5 py-2.5 rounded-xl surface-card text-xs sm:text-sm font-semibold hover:border-indigo-400 transition flex items-center gap-1.5 opacity-80";
-  }
 }
 
 function shuffleDeck() {
@@ -525,7 +631,7 @@ function shuffleDeck() {
   state.isFlipped = false;
   state.showHint = false;
   saveState();
-  showToast("Deck shuffled!");
+  showToast("Deck shuffled");
   renderAll();
 }
 
@@ -537,14 +643,559 @@ function unshuffleDeck() {
   state.isFlipped = false;
   state.showHint = false;
   saveState();
-  showToast(wasShuffled ? "Cards rearranged to original order!" : "Cards are already in original order");
+  showToast(wasShuffled ? "Restored original order" : "Already in original order");
   renderAll();
 }
 
-function bindEvents() {
-  document.getElementById("chapterSelect").addEventListener("change", (e) => {
-    switchChapter(e.target.value);
+/* ---------- Tests Section Logic & Rendering ---------- */
+
+function renderTestCardHtml(t) {
+  const hist = state.testHistory[t.id];
+  const accent = subjectAccentClass(t.subject);
+  const marking = t.marking || { correct: 4, wrong: -1 };
+  const maxScore = t.questions.length * marking.correct;
+
+  return `
+    <article class="surface-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
+      <div class="accent-bar ${accent}"></div>
+      <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded text-[11px] font-medium badge-neutral">${escapeHtml(t.exam || "JEE Main")}</span>
+              <span class="text-xs text-muted">${escapeHtml(t.subject)}</span>
+            </div>
+            ${hist
+              ? `<span class="px-2 py-0.5 rounded text-[11px] font-medium badge-success">Best: ${hist.bestScore}/${maxScore}</span>`
+              : `<span class="text-[11px] text-subtle">${escapeHtml(t.difficulty || "Standard")}</span>`}
+          </div>
+          <h3 class="font-serif-editorial text-lg font-medium leading-snug">${escapeHtml(t.title)}</h3>
+          <p class="text-xs sm:text-sm text-muted leading-relaxed">${escapeHtml(t.description || "")}</p>
+        </div>
+
+        <div class="space-y-3 pt-2 border-t border-subtle">
+          <div class="flex items-center gap-3 text-xs text-subtle">
+            <span>${t.questions.length} questions</span>
+            <span>&middot;</span>
+            <span>${t.durationMinutes || 15} min</span>
+            <span>&middot;</span>
+            <span class="font-chem">+${marking.correct}/${marking.wrong}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-start-test="${t.id}" class="btn-primary px-3.5 py-1.5 rounded-xl text-xs font-medium">
+              ${hist ? "Retake Test" : "Start Test"}
+            </button>
+            ${hist && hist.lastAttempt
+              ? `<button type="button" data-review-test="${t.id}" class="btn-secondary px-3.5 py-1.5 rounded-xl text-xs font-medium">Review Last</button>`
+              : ""}
+          </div>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function showTestSubView(mode) {
+  document.getElementById("testsLibraryView").classList.toggle("hidden", mode !== "library");
+  document.getElementById("testRunnerView").classList.toggle("hidden", mode !== "runner");
+  document.getElementById("testResultView").classList.toggle("hidden", mode !== "result");
+}
+
+function renderTestsLibrary() {
+  document.querySelectorAll("#testSubjectFilters button[data-test-subject]").forEach(btn => {
+    const selected = btn.getAttribute("data-test-subject") === state.testSubject;
+    btn.className = `px-3 py-1 rounded-lg text-xs font-medium ${selected ? "btn-primary" : "btn-secondary"}`;
   });
+
+  const filtered = state.testSubject === "all"
+    ? TESTS
+    : TESTS.filter(t => t.subject === state.testSubject);
+
+  const grid = document.getElementById("testsGrid");
+  if (!filtered.length) {
+    grid.innerHTML = `
+      <div class="col-span-full surface-card rounded-2xl p-10 text-center space-y-2">
+        <h3 class="font-serif-editorial text-lg font-medium">No tests in this category yet</h3>
+        <p class="text-sm text-muted">Ask Gemini to add a quiz on any JEE chapter and it will appear here.</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(t => renderTestCardHtml(t)).join("");
+}
+
+function startTest(testId) {
+  const test = TESTS.find(t => t.id === testId);
+  if (!test) return;
+
+  if (state.page !== "tests") setPage("tests");
+
+  if (activeTest.timerId) clearInterval(activeTest.timerId);
+  activeTest = {
+    test,
+    qIndex: 0,
+    answers: {},
+    flagged: {},
+    secondsLeft: (test.durationMinutes || 15) * 60,
+    elapsedSeconds: 0,
+    timerId: null,
+    resultFilter: "all",
+    lastResult: null
+  };
+
+  showTestSubView("runner");
+  renderTestRunner();
+
+  activeTest.timerId = setInterval(() => {
+    activeTest.secondsLeft = Math.max(0, activeTest.secondsLeft - 1);
+    activeTest.elapsedSeconds += 1;
+    const timerEl = document.getElementById("runnerTimer");
+    if (timerEl) timerEl.textContent = formatTime(activeTest.secondsLeft);
+    if (activeTest.secondsLeft <= 0) {
+      submitTest(true);
+    }
+  }, 1000);
+}
+
+function renderTestRunner() {
+  const t = activeTest.test;
+  if (!t) return;
+  const q = t.questions[activeTest.qIndex];
+  const marking = t.marking || { correct: 4, wrong: -1 };
+
+  document.getElementById("runnerTestTitle").textContent = t.title;
+  document.getElementById("runnerTestMeta").textContent = `${t.exam || "JEE Main"} • ${t.subject}`;
+  document.getElementById("runnerTimer").textContent = formatTime(activeTest.secondsLeft);
+  document.getElementById("runnerQNumber").textContent = `Question ${activeTest.qIndex + 1} of ${t.questions.length}`;
+  document.getElementById("runnerQTopic").textContent = q.topic || t.subject;
+  document.getElementById("runnerQMarking").textContent = `+${marking.correct} / ${marking.wrong}`;
+  document.getElementById("runnerQPrompt").innerHTML = formatMath(q.prompt);
+
+  const optionsList = document.getElementById("runnerOptionsList");
+  const numWrap = document.getElementById("runnerNumericalWrap");
+  const numInput = document.getElementById("runnerNumericalInput");
+
+  if (q.type === "numerical") {
+    optionsList.classList.add("hidden");
+    numWrap.classList.remove("hidden");
+    numInput.value = activeTest.answers[q.id] ?? "";
+  } else {
+    numWrap.classList.add("hidden");
+    optionsList.classList.remove("hidden");
+    const letters = ["A", "B", "C", "D", "E"];
+    const selectedIdx = activeTest.answers[q.id];
+    optionsList.innerHTML = (q.options || []).map((opt, idx) => {
+      const isSel = selectedIdx === idx;
+      return `
+        <button type="button" data-select-opt="${idx}" class="quiz-option ${isSel ? "is-selected" : ""} w-full text-left px-4 py-3.5 rounded-xl flex items-start gap-3 text-sm">
+          <span class="w-6 h-6 rounded-md text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 ${isSel ? "btn-accent" : "surface-soft text-muted"}">
+            ${letters[idx] || idx + 1}
+          </span>
+          <span class="leading-relaxed">${formatMath(opt)}</span>
+        </button>`;
+    }).join("");
+  }
+
+  const isFlagged = !!activeTest.flagged[q.id];
+  document.getElementById("flagBtnLabel").textContent = isFlagged ? "Marked" : "Mark for Review";
+  document.getElementById("btnFlagQuestion").classList.toggle("badge-warning", isFlagged);
+
+  document.getElementById("btnTestPrev").disabled = activeTest.qIndex === 0;
+  document.getElementById("btnTestPrev").style.opacity = activeTest.qIndex === 0 ? "0.45" : "1";
+  document.getElementById("btnTestNext").textContent = activeTest.qIndex === t.questions.length - 1 ? "Review & Submit" : "Next";
+
+  const answeredCount = t.questions.filter(item => {
+    const v = activeTest.answers[item.id];
+    return v !== undefined && v !== "";
+  }).length;
+  document.getElementById("runnerAnsweredCount").textContent = `${answeredCount} / ${t.questions.length} answered`;
+
+  const palette = document.getElementById("runnerPalette");
+  palette.innerHTML = t.questions.map((item, idx) => {
+    const val = activeTest.answers[item.id];
+    const hasAns = val !== undefined && val !== "";
+    const flagged = !!activeTest.flagged[item.id];
+    const isCurrent = idx === activeTest.qIndex;
+
+    let style = "background-color: var(--bg-surface-soft); color: var(--text-secondary);";
+    if (flagged) style = "background-color: var(--warning-soft); color: var(--warning);";
+    else if (hasAns) style = "background-color: var(--text-primary); color: var(--bg-page);";
+
+    const ring = isCurrent ? "outline: 2px solid var(--accent); outline-offset: 1px;" : "";
+    return `
+      <button type="button" data-jump-q="${idx}" class="h-9 rounded-lg text-xs font-medium transition" style="${style} ${ring}">
+        ${idx + 1}
+      </button>`;
+  }).join("");
+
+  if (window.lucide) lucide.createIcons();
+}
+
+function submitTest(autoSubmitted = false) {
+  const t = activeTest.test;
+  if (!t) return;
+  if (activeTest.timerId) {
+    clearInterval(activeTest.timerId);
+    activeTest.timerId = null;
+  }
+
+  const marking = t.marking || { correct: 4, wrong: -1 };
+  let score = 0, correct = 0, wrong = 0, unattempted = 0;
+
+  const details = t.questions.map(q => {
+    const userAns = activeTest.answers[q.id];
+    const isUnattempted = userAns === undefined || userAns === "";
+    let isCorrect = false;
+
+    if (isUnattempted) {
+      unattempted++;
+    } else if (q.type === "numerical") {
+      const numU = parseFloat(String(userAns).trim());
+      const numC = parseFloat(String(q.answer).trim());
+      const tol = typeof q.tolerance === "number" ? q.tolerance : 0.01;
+      isCorrect = !Number.isNaN(numU) && Math.abs(numU - numC) <= tol;
+      if (isCorrect) { correct++; score += marking.correct; }
+      else { wrong++; score += marking.wrong; }
+    } else {
+      isCorrect = userAns === q.answerIndex;
+      if (isCorrect) { correct++; score += marking.correct; }
+      else { wrong++; score += marking.wrong; }
+    }
+
+    return {
+      qId: q.id,
+      userAns,
+      status: isUnattempted ? "unattempted" : isCorrect ? "correct" : "wrong"
+    };
+  });
+
+  const attempted = correct + wrong;
+  const accuracy = attempted ? Math.round((correct / attempted) * 100) : 0;
+  const maxScore = t.questions.length * marking.correct;
+
+  const result = {
+    testId: t.id,
+    score,
+    maxScore,
+    correct,
+    wrong,
+    unattempted,
+    accuracy,
+    elapsedSeconds: activeTest.elapsedSeconds,
+    details,
+    completedAt: new Date().toISOString()
+  };
+
+  const prev = state.testHistory[t.id];
+  state.testHistory[t.id] = {
+    bestScore: prev ? Math.max(prev.bestScore, score) : score,
+    maxScore,
+    lastAttempt: result
+  };
+  saveTestHistory();
+
+  activeTest.lastResult = result;
+  activeTest.resultFilter = "all";
+  showTestSubView("result");
+  renderTestResult();
+  showToast(autoSubmitted ? "Time's up — test submitted" : "Test submitted");
+}
+
+function openLastAttempt(testId) {
+  const test = TESTS.find(t => t.id === testId);
+  const hist = state.testHistory[testId];
+  if (!test || !hist || !hist.lastAttempt) return;
+  if (state.page !== "tests") setPage("tests");
+  activeTest.test = test;
+  activeTest.lastResult = hist.lastAttempt;
+  activeTest.resultFilter = "all";
+  showTestSubView("result");
+  renderTestResult();
+}
+
+function renderTestResult() {
+  const t = activeTest.test;
+  const res = activeTest.lastResult;
+  if (!t || !res) return;
+
+  document.getElementById("resultTestTitle").textContent = t.title;
+  document.getElementById("resScore").textContent = `${res.score} / ${res.maxScore}`;
+  document.getElementById("resAccuracy").textContent = `${res.accuracy}%`;
+  document.getElementById("resCorrect").textContent = String(res.correct);
+  document.getElementById("resWrong").textContent = String(res.wrong);
+  document.getElementById("resTime").textContent = formatTime(res.elapsedSeconds);
+
+  document.querySelectorAll("#resultFilterPills button[data-res-filter]").forEach(btn => {
+    const active = btn.getAttribute("data-res-filter") === activeTest.resultFilter;
+    btn.className = `px-3 py-1 rounded-lg text-xs font-medium ${active ? "btn-primary" : "btn-secondary"}`;
+  });
+
+  const letters = ["A", "B", "C", "D", "E"];
+  const reviewList = document.getElementById("resultReviewList");
+
+  const rows = t.questions.map((q, idx) => ({
+    q,
+    idx,
+    detail: res.details.find(d => d.qId === q.id) || { status: "unattempted" }
+  })).filter(r => activeTest.resultFilter === "all" || r.detail.status === activeTest.resultFilter);
+
+  if (!rows.length) {
+    reviewList.innerHTML = `<div class="surface-soft rounded-2xl p-6 text-center text-sm text-muted">No questions in this filter.</div>`;
+    return;
+  }
+
+  reviewList.innerHTML = rows.map(({ q, idx, detail }) => {
+    const badge = detail.status === "correct"
+      ? `<span class="px-2 py-0.5 rounded text-xs font-medium badge-success">Correct</span>`
+      : detail.status === "wrong"
+        ? `<span class="px-2 py-0.5 rounded text-xs font-medium badge-danger">Incorrect</span>`
+        : `<span class="px-2 py-0.5 rounded text-xs font-medium badge-neutral">Unattempted</span>`;
+
+    let answerHtml = "";
+    if (q.type === "numerical") {
+      answerHtml = `
+        <div class="flex flex-wrap gap-4 text-xs">
+          <span><strong class="text-muted">Your Answer:</strong> <span class="font-chem">${detail.userAns !== undefined && detail.userAns !== "" ? escapeHtml(detail.userAns) : "—"}</span></span>
+          <span><strong style="color: var(--success);">Correct Answer:</strong> <span class="font-chem">${escapeHtml(q.answer)}</span></span>
+        </div>`;
+    } else {
+      answerHtml = `<div class="space-y-1.5">` + (q.options || []).map((opt, oi) => {
+        const isCorrectOpt = oi === q.answerIndex;
+        const isUserOpt = oi === detail.userAns;
+        let cls = "surface-soft";
+        if (isCorrectOpt) cls = "quiz-option is-correct";
+        else if (isUserOpt && !isCorrectOpt) cls = "quiz-option is-wrong";
+        return `
+          <div class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 ${cls}">
+            <span class="font-semibold shrink-0">${letters[oi]}.</span>
+            <span class="flex-1">${formatMath(opt)}</span>
+            ${isCorrectOpt ? `<span class="text-[11px] font-medium shrink-0" style="color: var(--success);">Correct</span>` : ""}
+            ${isUserOpt && !isCorrectOpt ? `<span class="text-[11px] font-medium shrink-0" style="color: var(--danger);">Your choice</span>` : ""}
+          </div>`;
+      }).join("") + `</div>`;
+    }
+
+    return `
+      <article class="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-medium text-muted">Question ${idx + 1} &middot; ${escapeHtml(q.topic || t.subject)}</span>
+          ${badge}
+        </div>
+        <h4 class="font-serif-editorial text-lg font-medium leading-snug">${formatMath(q.prompt)}</h4>
+        ${answerHtml}
+        <div class="p-3.5 rounded-xl surface-soft text-xs sm:text-sm text-muted leading-relaxed">
+          <span class="font-semibold" style="color: var(--text-primary);">Explanation:</span> ${formatMath(q.explanation || "")}
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  if (window.lucide) lucide.createIcons();
+}
+
+/* ---------- Master Render ---------- */
+
+function renderAll() {
+  if (!CHAPTERS.length) return;
+
+  if (state.page === "home") {
+    renderHome();
+  } else if (state.page === "flashcards") {
+    renderChapterControls();
+    const filtered = getFilteredCards();
+    renderStats();
+    renderSectionPills();
+    renderOrderButton();
+    renderViewToggle();
+    if (state.viewMode === "deck") renderDeck(filtered);
+    else renderGrid(filtered);
+  } else if (state.page === "tests") {
+    if (!activeTest.test) {
+      showTestSubView("library");
+      renderTestsLibrary();
+    }
+  }
+
+  if (window.lucide) lucide.createIcons();
+}
+
+/* ---------- Events ---------- */
+
+function bindEvents() {
+  // Top nav
+  document.getElementById("btnBrandHome").addEventListener("click", () => {
+    activeTest.test = null;
+    setPage("home");
+  });
+  document.querySelectorAll("nav button[data-nav]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-nav");
+      if (target === "tests") {
+        activeTest.test = null;
+        showTestSubView("library");
+      }
+      setPage(target);
+    });
+  });
+
+  // Home CTAs
+  document.getElementById("btnHomeContinue").addEventListener("click", () => setPage("flashcards"));
+  document.getElementById("btnHomeOpenTests").addEventListener("click", () => {
+    activeTest.test = null;
+    showTestSubView("library");
+    setPage("tests");
+  });
+  document.getElementById("btnHomeSeeAllTests").addEventListener("click", () => {
+    activeTest.test = null;
+    showTestSubView("library");
+    setPage("tests");
+  });
+  document.getElementById("btnHomeTestsMetric").addEventListener("click", () => {
+    activeTest.test = null;
+    showTestSubView("library");
+    setPage("tests");
+  });
+
+  document.getElementById("btnHomeReviewQueue").addEventListener("click", () => {
+    const chWithReview = CHAPTERS.find(ch => ch.cards.some(c => state.progress[c.id] === "review")) || getActiveChapter();
+    state.statusFilter = "review";
+    switchChapter(chWithReview.id, true);
+    setPage("flashcards");
+  });
+
+  document.getElementById("btnHomeStarredQueue").addEventListener("click", () => {
+    const chWithStar = CHAPTERS.find(ch => ch.cards.some(c => state.starred[c.id])) || getActiveChapter();
+    state.statusFilter = "starred";
+    switchChapter(chWithStar.id, true);
+    setPage("flashcards");
+  });
+
+  document.getElementById("homeSubjectFilters").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-home-subject]");
+    if (!btn) return;
+    state.homeSubject = btn.getAttribute("data-home-subject");
+    renderHome();
+  });
+
+  document.getElementById("homeChaptersGrid").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-open-chapter]");
+    if (!btn) return;
+    switchChapter(btn.getAttribute("data-open-chapter"));
+    setPage("flashcards");
+  });
+
+  // Shared test card click handler (Home preview + Tests library)
+  const handleTestCardClick = (e) => {
+    const startBtn = e.target.closest("button[data-start-test]");
+    if (startBtn) {
+      startTest(startBtn.getAttribute("data-start-test"));
+      return;
+    }
+    const reviewBtn = e.target.closest("button[data-review-test]");
+    if (reviewBtn) {
+      openLastAttempt(reviewBtn.getAttribute("data-review-test"));
+    }
+  };
+  document.getElementById("homeTestsPreview").addEventListener("click", handleTestCardClick);
+  document.getElementById("testsGrid").addEventListener("click", handleTestCardClick);
+
+  document.getElementById("testSubjectFilters").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-test-subject]");
+    if (!btn) return;
+    state.testSubject = btn.getAttribute("data-test-subject");
+    renderTestsLibrary();
+  });
+
+  // Test Runner Controls
+  document.getElementById("btnExitTest").addEventListener("click", () => {
+    if (activeTest.timerId) {
+      clearInterval(activeTest.timerId);
+      activeTest.timerId = null;
+    }
+    activeTest.test = null;
+    showTestSubView("library");
+    renderTestsLibrary();
+  });
+
+  document.getElementById("runnerOptionsList").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-select-opt]");
+    if (!btn || !activeTest.test) return;
+    const q = activeTest.test.questions[activeTest.qIndex];
+    activeTest.answers[q.id] = Number(btn.getAttribute("data-select-opt"));
+    renderTestRunner();
+  });
+
+  document.getElementById("runnerNumericalInput").addEventListener("input", (e) => {
+    if (!activeTest.test) return;
+    const q = activeTest.test.questions[activeTest.qIndex];
+    activeTest.answers[q.id] = e.target.value;
+    const answeredCount = activeTest.test.questions.filter(item => {
+      const v = activeTest.answers[item.id];
+      return v !== undefined && v !== "";
+    }).length;
+    document.getElementById("runnerAnsweredCount").textContent = `${answeredCount} / ${activeTest.test.questions.length} answered`;
+  });
+
+  document.getElementById("btnClearResponse").addEventListener("click", () => {
+    if (!activeTest.test) return;
+    const q = activeTest.test.questions[activeTest.qIndex];
+    delete activeTest.answers[q.id];
+    renderTestRunner();
+  });
+
+  document.getElementById("btnFlagQuestion").addEventListener("click", () => {
+    if (!activeTest.test) return;
+    const q = activeTest.test.questions[activeTest.qIndex];
+    if (activeTest.flagged[q.id]) delete activeTest.flagged[q.id];
+    else activeTest.flagged[q.id] = true;
+    renderTestRunner();
+  });
+
+  document.getElementById("btnTestPrev").addEventListener("click", () => {
+    if (!activeTest.test || activeTest.qIndex === 0) return;
+    activeTest.qIndex--;
+    renderTestRunner();
+  });
+
+  document.getElementById("btnTestNext").addEventListener("click", () => {
+    if (!activeTest.test) return;
+    if (activeTest.qIndex < activeTest.test.questions.length - 1) {
+      activeTest.qIndex++;
+      renderTestRunner();
+    } else {
+      submitTest(false);
+    }
+  });
+
+  document.getElementById("btnSubmitTest").addEventListener("click", () => submitTest(false));
+
+  document.getElementById("runnerPalette").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-jump-q]");
+    if (!btn || !activeTest.test) return;
+    activeTest.qIndex = Number(btn.getAttribute("data-jump-q"));
+    renderTestRunner();
+  });
+
+  // Result Controls
+  document.getElementById("btnBackToTests").addEventListener("click", () => {
+    activeTest.test = null;
+    showTestSubView("library");
+    renderTestsLibrary();
+  });
+
+  document.getElementById("btnRetakeTest").addEventListener("click", () => {
+    if (activeTest.test) startTest(activeTest.test.id);
+  });
+
+  document.getElementById("resultFilterPills").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-res-filter]");
+    if (!btn) return;
+    activeTest.resultFilter = btn.getAttribute("data-res-filter");
+    renderTestResult();
+  });
+
+  // Flashcards Controls
+  document.getElementById("chapterSelect").addEventListener("change", (e) => switchChapter(e.target.value));
 
   const chapterModal = document.getElementById("chapterModal");
   document.getElementById("btnChapterRoadmap").addEventListener("click", () => chapterModal.classList.remove("hidden"));
@@ -558,14 +1209,8 @@ function bindEvents() {
     }
   });
 
-  document.getElementById("btnViewDeck").addEventListener("click", () => {
-    state.viewMode = "deck";
-    renderAll();
-  });
-  document.getElementById("btnViewGrid").addEventListener("click", () => {
-    state.viewMode = "grid";
-    renderAll();
-  });
+  document.getElementById("btnViewDeck").addEventListener("click", () => { state.viewMode = "deck"; renderAll(); });
+  document.getElementById("btnViewGrid").addEventListener("click", () => { state.viewMode = "grid"; renderAll(); });
 
   document.getElementById("btnTheme").addEventListener("click", () => {
     state.darkMode = !state.darkMode;
@@ -677,11 +1322,11 @@ function bindEvents() {
     }
   });
 
-  const modal = document.getElementById("resetModal");
-  document.getElementById("btnResetModal").addEventListener("click", () => modal.classList.remove("hidden"));
-  document.getElementById("btnCancelReset").addEventListener("click", () => modal.classList.add("hidden"));
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.classList.add("hidden");
+  const resetModal = document.getElementById("resetModal");
+  document.getElementById("btnResetModal").addEventListener("click", () => resetModal.classList.remove("hidden"));
+  document.getElementById("btnCancelReset").addEventListener("click", () => resetModal.classList.add("hidden"));
+  resetModal.addEventListener("click", (e) => {
+    if (e.target === resetModal) resetModal.classList.add("hidden");
   });
   document.getElementById("btnConfirmReset").addEventListener("click", () => {
     const ch = getActiveChapter();
@@ -690,16 +1335,16 @@ function bindEvents() {
       delete state.starred[c.id];
     });
     saveState();
-    modal.classList.add("hidden");
+    resetModal.classList.add("hidden");
     showToast(`Reset progress for ${ch.title}`);
     renderAll();
   });
 
   document.addEventListener("keydown", (e) => {
-    if (state.viewMode !== "deck") return;
+    if (state.page !== "flashcards" || state.viewMode !== "deck") return;
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
-    if (!modal.classList.contains("hidden") || !chapterModal.classList.contains("hidden")) return;
+    if (!resetModal.classList.contains("hidden") || !chapterModal.classList.contains("hidden")) return;
 
     if (e.code === "Space") {
       e.preventDefault();
@@ -721,20 +1366,32 @@ function bindEvents() {
   });
 }
 
+/* ---------- Init ---------- */
+
 async function initApp() {
   bindEvents();
   try {
-    const res = await fetch("./data/chapters.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    CHAPTERS = Array.isArray(data.chapters) ? data.chapters : [];
+    const [chRes, testRes] = await Promise.all([
+      fetch("./data/chapters.json", { cache: "no-cache" }),
+      fetch("./data/tests.json", { cache: "no-cache" }).catch(() => null)
+    ]);
+
+    if (!chRes.ok) throw new Error(`HTTP ${chRes.status}`);
+    const chData = await chRes.json();
+    CHAPTERS = Array.isArray(chData.chapters) ? chData.chapters : [];
+
+    if (testRes && testRes.ok) {
+      const tData = await testRes.json();
+      TESTS = Array.isArray(tData.tests) ? tData.tests : [];
+    }
+
     loadState();
     applyTheme();
-    renderAll();
+    setPage("home");
   } catch (err) {
-    console.error("Failed to load chapters.json:", err);
-    const q = document.getElementById("frontQuestion");
-    if (q) q.textContent = "Could not load data/chapters.json. Please open via GitHub Pages or a local web server.";
+    console.error("Failed to initialize OrbitDeck:", err);
+    const homeGreet = document.getElementById("homeGreeting");
+    if (homeGreet) homeGreet.textContent = "Could not load study data.";
   }
 }
 
