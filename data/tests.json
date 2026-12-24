@@ -1,0 +1,87 @@
+{
+  "tests": [
+    {
+      "id": "jee-main-pblock-g16-18-drill-1",
+      "title": "p-Block Elements (Groups 16–18) — Quick Drill",
+      "subject": "Chemistry",
+      "exam": "JEE Main",
+      "difficulty": "Moderate",
+      "durationMinutes": 10,
+      "marking": { "correct": 4, "wrong": -1 },
+      "description": "High-yield NCERT & JEE Main checkup on oxoacids, interhalogens, xenon compounds, and Group 16 trends.",
+      "createdAt": "2026-12-24",
+      "questions": [
+        {
+          "id": "pb16-q1",
+          "type": "mcq",
+          "topic": "Group 16 • Hydrides",
+          "prompt": "Which of the following is the correct order of thermal stability of Group 16 hydrides?",
+          "options": [
+            "H_2O > H_2S > H_2Se > H_2Te",
+            "H_2Te > H_2Se > H_2S > H_2O",
+            "H_2S > H_2O > H_2Se > H_2Te",
+            "H_2O > H_2Te > H_2Se > H_2S"
+          ],
+          "answerIndex": 0,
+          "explanation": "Down Group 16, atomic size increases so the E–H bond length increases and bond dissociation enthalpy decreases. Hence thermal stability decreases from H_2O to H_2Te (while reducing character increases)."
+        },
+        {
+          "id": "pb16-q2",
+          "type": "mcq",
+          "topic": "Group 16 • Oxoacids of Sulphur",
+          "prompt": "Which oxoacid of sulphur contains a direct S–S single bond?",
+          "options": [
+            "H_2S_2O_7 (Pyrosulphuric acid)",
+            "H_2S_2O_8 (Peroxodisulphuric acid)",
+            "H_2S_2O_3 (Thiosulphuric acid)",
+            "H_2SO_5 (Caro's acid)"
+          ],
+          "answerIndex": 2,
+          "explanation": "H_2S_2O_3 has a central S bonded to another S (S=S / S–S linkage). H_2S_2O_7 has an S–O–S bridge, while H_2S_2O_8 and H_2SO_5 contain a peroxide (–O–O–) linkage."
+        },
+        {
+          "id": "pb16-q3",
+          "type": "mcq",
+          "topic": "Group 17 • Interhalogens",
+          "prompt": "What are the hybridisation and molecular geometry of BrF_5 respectively?",
+          "options": [
+            "sp^3d, trigonal bipyramidal",
+            "sp^3d^2, square pyramidal",
+            "sp^3d^2, octahedral",
+            "sp^3d, T-shaped"
+          ],
+          "answerIndex": 1,
+          "explanation": "In BrF_5, central Br has 7 valence electrons: 5 form σ-bonds with F and 2 remain as 1 lone pair (steric number 6 → sp^3d^2). With 5 bond pairs + 1 lone pair, the geometry is square pyramidal."
+        },
+        {
+          "id": "pb16-q4",
+          "type": "mcq",
+          "topic": "Group 18 • Xenon Compounds",
+          "prompt": "Complete hydrolysis of XeF_6 yields which xenon-containing product?",
+          "options": [
+            "XeOF_4",
+            "XeO_2F_2",
+            "XeO_3",
+            "Xe + O_2"
+          ],
+          "answerIndex": 2,
+          "explanation": "Complete hydrolysis of XeF_6 gives xenon trioxide (XeO_3): XeF_6 + 3H_2O → XeO_3 + 6HF. Partial hydrolysis gives XeOF_4 and XeO_2F_2."
+        },
+        {
+          "id": "pb16-q5",
+          "type": "mcq",
+          "topic": "Group 17 • Electron Gain Enthalpy",
+          "prompt": "Why does chlorine have a more negative electron gain enthalpy than fluorine?",
+          "options": [
+            "Chlorine is more electronegative than fluorine",
+            "Fluorine has a very small 2p subshell with strong inter-electronic repulsion",
+            "Chlorine has a higher ionisation enthalpy than fluorine",
+            "Fluorine lacks valence p-orbitals"
+          ],
+          "answerIndex": 1,
+          "explanation": "Because the 2p subshell of fluorine is very compact, an incoming electron experiences strong inter-electronic repulsion. In chlorine's larger 3p subshell, repulsion is smaller, making Δ_egH more negative for Cl than F."
+        }
+      ]
+    }
+  ]
+}
