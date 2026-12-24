@@ -7,9 +7,59 @@
   <link rel="icon" type="image/png" href="./logo.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("orbitdeck_auth_v1") === "ff588adb85bb753f2a92f7022dbcd854184c5362cbb7cafb6f368dca9b3877bb") {
+          document.documentElement.classList.add("is-unlocked");
+        }
+        var raw = localStorage.getItem("orbitdeck_progress_v1");
+        if (raw && JSON.parse(raw).darkMode) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="antialiased">
+
+  <!-- Password Lock Screen -->
+  <div id="authGate" class="min-h-screen flex items-center justify-center p-4">
+    <div id="authCard" class="surface-card rounded-2xl max-w-sm w-full p-7 sm:p-8 space-y-6 animate-fade">
+      <div class="space-y-3 text-center">
+        <img src="./logo.png" alt="OrbitDeck" class="w-12 h-12 rounded-xl object-cover mx-auto border border-subtle" />
+        <div class="space-y-1">
+          <h1 class="font-serif-editorial text-2xl font-medium tracking-tight">OrbitDeck</h1>
+          <p class="text-xs sm:text-sm text-muted">Enter your workspace password to continue.</p>
+        </div>
+      </div>
+
+      <form id="authForm" class="space-y-3.5" autocomplete="off">
+        <div class="relative">
+          <input
+            id="authPasswordInput"
+            type="password"
+            placeholder="Password"
+            required
+            class="input-clean w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm"
+          />
+          <button id="btnToggleAuthVis" type="button" title="Show password" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-subtle hover:text-muted">
+            <i id="authEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p id="authErrorMsg" class="hidden text-xs font-medium" style="color: var(--danger);">Incorrect password. Please try again.</p>
+        <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-medium">
+          Unlock Workspace
+        </button>
+      </form>
+
+      <p class="text-[11px] text-center text-subtle">
+        Your browser remembers access automatically once unlocked.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="appShell">
 
   <!-- Top Navigation Bar -->
   <header class="site-header sticky top-0 z-30">
@@ -54,6 +104,9 @@
         </button>
         <button id="btnResetModal" type="button" title="Reset chapter progress" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center">
           <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+        <button id="btnLockApp" type="button" title="Lock workspace" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center">
+          <i data-lucide="lock" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
@@ -267,7 +320,7 @@
           <div class="flex items-center justify-between text-xs font-medium text-muted px-1">
             <span id="deckCounter">Card 1 of 60</span>
             <div class="flex items-center gap-3">
-              <span class="hidden sm:inline text-subtle">Space: Flip &middot; &larr;/&rarr;: Navigate</span>
+              <span class="hidden sm:inline text-subtle">Swipe &rarr; Got It &middot; Swipe &larr; Review &middot; Space: Flip</span>
               <button id="btnStarCurrent" type="button" class="btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium">
                 <i id="starCurrentIcon" data-lucide="star" class="w-3.5 h-3.5"></i>
                 <span id="starCurrentLabel">Star</span>
@@ -275,7 +328,34 @@
             </div>
           </div>
 
-          <div class="perspective-1200">
+          <div id="swipeDeckWrap" class="swipe-deck-wrap">
+            <!-- Next Card Underlay -->
+            <div id="nextCardUnderlay" class="next-card-underlay surface-card rounded-[1.25rem] overflow-hidden pointer-events-none select-none" aria-hidden="true">
+              <div id="underlayAccentBar" class="accent-bar accent-chem"></div>
+              <div class="p-6 sm:p-9 h-full flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="underlayGroupBadge" class="px-2.5 py-0.5 rounded-md text-xs font-medium badge-neutral">Next</span>
+                  <span id="underlayDiffBadge" class="px-2.5 py-0.5 rounded-md text-xs font-medium badge-accent">Up Next</span>
+                </div>
+                <div class="my-10 text-center max-w-2xl mx-auto">
+                  <div class="text-[11px] uppercase tracking-widest font-medium text-subtle mb-3">Up Next</div>
+                  <div id="underlayQuestion" class="font-serif-editorial text-xl sm:text-2xl font-medium leading-snug"></div>
+                </div>
+                <div class="h-5"></div>
+              </div>
+            </div>
+
+            <!-- Active Draggable Card Shell -->
+            <div id="swipeCardShell" class="swipe-card-shell">
+              <div id="swipeBadgeRight" class="swipe-stamp swipe-stamp-right pointer-events-none">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>Got It</span>
+              </div>
+              <div id="swipeBadgeLeft" class="swipe-stamp swipe-stamp-left pointer-events-none">
+                <i data-lucide="repeat" class="w-4 h-4"></i>
+                <span>Review</span>
+              </div>
+              <div class="perspective-1200">
             <div id="flashcardInner" class="flashcard-inner cursor-pointer" role="button" tabindex="0" aria-label="Flip flashcard">
 
               <!-- FRONT FACE (Minimalist Editorial Paper Card) -->
@@ -377,6 +457,9 @@
 
             </div>
           </div>
+
+            </div><!-- /#swipeCardShell -->
+          </div><!-- /#swipeDeckWrap -->
 
           <!-- Deck Controls -->
           <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
@@ -638,6 +721,8 @@
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-250" style="background-color: var(--text-primary); color: var(--bg-page);">
     Saved
   </div>
+
+    </div><!-- /#appShell -->
 
   <script src="./app.js" defer></script>
 </body>
