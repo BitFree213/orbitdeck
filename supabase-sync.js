@@ -108,6 +108,7 @@
       if (signedOutView) signedOutView.classList.remove("hidden");
       if (signedInView) signedInView.classList.add("hidden");
     }
+    window.dispatchEvent(new CustomEvent("orbitdeck:authchange", { detail: { user: currentUser } }));
     if (window.lucide) lucide.createIcons();
   }
 
@@ -404,6 +405,8 @@
     init,
     schedulePush,
     syncNow: () => pullAndMerge(true),
-    openModal: openAccountModal
+    openModal: openAccountModal,
+    getClient,
+    getUser: () => currentUser,
   };
 })();
