@@ -256,12 +256,14 @@ function saveState() {
       currentIndex: state.currentIndex
     }));
   } catch (e) { /* ignore */ }
+  if (window.OrbitSync) window.OrbitSync.schedulePush();
 }
 
 function saveTestHistory() {
   try {
     localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify(state.testHistory));
   } catch (e) { /* ignore */ }
+  if (window.OrbitSync) window.OrbitSync.schedulePush();
 }
 
 function applyTheme() {
@@ -1780,6 +1782,7 @@ async function initApp() {
     loadState();
     applyTheme();
     setPage("home");
+    if (window.OrbitSync) window.OrbitSync.init();
   } catch (err) {
     console.error("Failed to initialize OrbitDeck:", err);
     const homeGreet = document.getElementById("homeGreeting");
@@ -1788,3 +1791,58 @@ async function initApp() {
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
+window.OrbitDeckApp = {
+  getSnapshot() {
+    return {
+      flashcard_progress: {
+        chapterId: state.chapterId,
+        progress: state.progress,
+        starred: state.starred,
+        darkMode: state.darkMode,
+        themeStyle: state.themeStyle,
+        orders: state.orders,
+        currentIndex: state.currentIndex
+      },
+      test_results: state.testHistory
+    };
+  },
+  applySnapshot(flashcardProgress, testResults) {
+    if (flashcardProgress && typeof flashcardProgress === "object") {
+      if (flashcardProgress.progress) state.progress = flashcardProgress.progress;
+      if (flashcardProgress.starred) state.starred = flashcardProgress.starred;
+      if (typeof flashcardProgress.darkMode === "boolean") state.darkMode = flashcardProgress.darkMode;
+      if (flashcardProgress.themeStyle === "vibrant" || flashcardProgress.themeStyle === "editorial") {
+        state.themeStyle = flashcardProgress.themeStyle;
+      }
+      if (typeof flashcardProgress.chapterId === "string" && CHAPTERS.some(c => c.id === flashcardProgress.chapterId)) {
+        state.chapterId = flashcardProgress.chapterId;
+      }
+      if (flashcardProgress.orders && typeof flashcardProgress.orders === "object") {
+        state.orders = flashcardProgress.orders;
+      }
+      if (typeof flashcardProgress.currentIndex === "number" && flashcardProgress.currentIndex >= 0) {
+        state.currentIndex = flashcardProgress.currentIndex;
+      }
+    }
+    if (testResults && typeof testResults === "object") {
+      state.testHistory = testResults;
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        chapterId: state.chapterId,
+        progress: state.progress,
+        starred: state.starred,
+        darkMode: state.darkMode,
+        themeStyle: state.themeStyle,
+        orders: state.orders,
+        currentIndex: state.currentIndex
+      }));
+      localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify(state.testHistory));
+    } catch (e) {}
+    applyTheme();
+    setPage(state.page || "home");
+  },
+  showToast(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+};
