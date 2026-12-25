@@ -323,7 +323,7 @@ function setPage(pageName) {
     activeTest.timerId = null;
   }
   state.page = pageName;
-  ["home", "flashcards", "tests", "themes"].forEach(p => {
+  ["home", "flashcards", "tests", "duel", "themes"].forEach(p => {
     const view = document.getElementById(`${p}View`);
     const nav = document.getElementById(`nav${p.charAt(0).toUpperCase() + p.slice(1)}`);
     if (view) view.classList.toggle("hidden", p !== pageName);
@@ -334,8 +334,10 @@ function setPage(pageName) {
   if (resetBtn) resetBtn.classList.toggle("hidden", pageName !== "flashcards");
 
   renderAll();
+  if (pageName === "duel" && window.OrbitDuel) window.OrbitDuel.onOpen();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
+window.setPage = setPage;
 
 /* ---------- Home Page Rendering ---------- */
 
@@ -1783,6 +1785,7 @@ async function initApp() {
     applyTheme();
     setPage("home");
     if (window.OrbitSync) window.OrbitSync.init();
+  if (window.OrbitDuel) window.OrbitDuel.init();
   } catch (err) {
     console.error("Failed to initialize OrbitDeck:", err);
     const homeGreet = document.getElementById("homeGreeting");
