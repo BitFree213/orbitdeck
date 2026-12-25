@@ -106,7 +106,11 @@
       </nav>
 
       <!-- Utility Controls -->
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0"> 
+          <button id="btnAccount" type="button" title="Account &amp; Cloud Sync" class="relative w-8 h-8 rounded-lg btn-ghost flex items-center justify-center">
+  <i data-lucide="user" class="w-4 h-4"></i>
+<span id="accountStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[var(--bg-page)]"></span>
+          </button>
         <button id="btnTheme" type="button" title="Toggle theme" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center">
           <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
         </button>
@@ -790,14 +794,71 @@
       </div>
     </div>
   </div>
-
+  <!-- Account & Cloud Sync Modal -->
+  <div id="accountModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl max-w-sm w-full p-6 space-y-5 animate-fade">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud" class="w-4 h-4 text-subtle"></i>
+          <h3 class="font-serif-editorial text-lg font-medium">OrbitDeck Account</h3>
+        </div>
+        <button id="btnCloseAccountModal" type="button" class="btn-ghost p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="accountSignedOutView" class="space-y-4">
+        <p class="text-xs text-muted leading-relaxed">Sign in or create an account to back up and sync your flashcard progress, starred cards, theme, and test history online.</p>
+        <div class="grid grid-cols-2 p-1 rounded-xl surface-soft gap-1">
+          <button id="tabAccountSignIn" type="button" class="nav-tab is-active py-1.5 rounded-lg text-xs font-medium">Sign In</button>
+          <button id="tabAccountSignUp" type="button" class="nav-tab py-1.5 rounded-lg text-xs font-medium">Create Account</button>
+        </div>
+        <form id="accountAuthForm" class="space-y-3">
+          <input id="accountEmailInput" type="email" placeholder="Email address" required autocomplete="email" class="input-clean w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          <div class="relative">
+            <input id="accountPasswordInput" type="password" placeholder="Password (min. 6 characters)" required minlength="6" autocomplete="current-password" class="input-clean w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm" />
+            <button id="btnToggleAccountPassVis" type="button" title="Show password" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-subtle hover:text-muted">
+              <i id="accountPassEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p id="accountAuthMsg" class="hidden text-xs font-medium leading-snug"></p>
+          <button id="btnAccountSubmit" type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-medium">Sign In</button>
+        </form>
+        <div class="text-center">
+          <button id="btnAccountForgot" type="button" class="text-xs text-subtle hover:text-muted underline underline-offset-2">Forgot password?</button>
+        </div>
+      </div>
+      <div id="accountSignedInView" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl surface-soft space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-subtle">Signed in</span>
+            <span id="accountSyncBadge" class="px-2 py-0.5 rounded-full text-[11px] font-medium badge-neutral">Connected</span>
+          </div>
+          <div id="accountUserEmail" class="text-sm font-medium truncate"></div>
+          <div id="accountLastSynced" class="text-[11px] text-subtle">Automatic cloud sync active</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnAccountSyncNow" type="button" class="btn-secondary flex-1 py-2 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Sync Now</span>
+          </button>
+          <button id="btnAccountSignOut" type="button" class="btn-secondary flex-1 py-2 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5" style="color: var(--danger);">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+    
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-250" style="background-color: var(--text-primary); color: var(--bg-page);">
     Saved
   </div>
 
     </div><!-- /#appShell -->
-
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="./supabase-sync.js" defer></script>
+  
   <script src="./app.js" defer></script>
 </body>
 </html>
