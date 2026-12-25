@@ -1,0 +1,140 @@
+{
+  "duels": [
+    {
+      "id": "semiconductors-theory-duel-1",
+      "title": "Semiconductors & Electronic Devices — Theory Duel",
+      "subject": "Physics",
+      "topic": "Semiconductors",
+      "format": "Theoretical MCQ",
+      "secondsPerQuestion": 20,
+      "scoring": {
+        "baseCorrect": 100,
+        "maxSpeedBonus": 100,
+        "wrongPenalty": -50
+      },
+      "description": "10 conceptual JEE Main & Advanced questions on energy bands, doping, p–n junctions, breakdown mechanisms, optoelectronics, and logic gates. Pure theory — no numericals.",
+      "questions": [
+        {
+          "id": "semi-d1-q1",
+          "question": "At absolute zero (0 K), an intrinsic semiconductor behaves as a perfect insulator primarily because:",
+          "options": [
+            "Its forbidden energy band gap becomes infinitely large",
+            "All valence electrons remain tightly bound in covalent bonds with no thermal energy to cross the band gap",
+            "The valence band is completely empty and the conduction band is completely full",
+            "Recombination rate exceeds the thermal generation rate"
+          ],
+          "correctIndex": 1,
+          "explanation": "At 0 K, thermal energy is zero, so no covalent bonds break and no electrons can jump from the completely filled valence band to the empty conduction band."
+        },
+        {
+          "id": "semi-d1-q2",
+          "question": "When a pure silicon crystal is doped with a small amount of pentavalent impurity (such as phosphorus or arsenic), the resulting n-type semiconductor as a whole is:",
+          "options": [
+            "Negatively charged because of extra free electrons",
+            "Positively charged because of ionized donor cores",
+            "Electrically neutral because each donor atom introduces an equal number of protons and electrons",
+            "Charged only when a potential difference is applied across it"
+          ],
+          "correctIndex": 2,
+          "explanation": "Both n-type and p-type semiconductors remain electrically neutral overall — the extra free electrons are balanced by the immobile positively charged donor ions in the lattice."
+        },
+        {
+          "id": "semi-d1-q3",
+          "question": "In an unbiased p–n junction at thermal equilibrium, the depletion region is formed due to:",
+          "options": [
+            "Drift of majority carriers across the junction",
+            "Diffusion of majority carriers across the junction leaving behind immobile ionized impurity atoms",
+            "Recombination of minority carriers driven by the external battery",
+            "Accumulation of free electrons on the p-side and free holes on the n-side"
+          ],
+          "correctIndex": 1,
+          "explanation": "Concentration gradients cause majority holes (p → n) and electrons (n → p) to diffuse and recombine near the junction, uncovering fixed negative acceptor ions on the p-side and positive donor ions on the n-side."
+        },
+        {
+          "id": "semi-d1-q4",
+          "question": "What happens to the width of the depletion layer and the effective barrier height of a p–n junction diode when it is forward biased?",
+          "options": [
+            "Both depletion width and effective barrier height increase",
+            "Depletion width increases while effective barrier height decreases",
+            "Both depletion width and effective barrier height decrease",
+            "Depletion width stays constant while barrier height drops to zero"
+          ],
+          "correctIndex": 2,
+          "explanation": "Forward bias opposes the built-in electric field, reducing the net barrier potential and allowing majority carriers to move closer to the junction, narrowing the depletion layer."
+        },
+        {
+          "id": "semi-d1-q5",
+          "question": "Zener breakdown in a heavily doped p–n junction diode occurs primarily due to:",
+          "options": [
+            "Cumulative collision (impact ionization) of accelerated minority carriers across a wide depletion layer",
+            "Direct rupture of covalent bonds (quantum tunneling) caused by an intense internal electric field across a very thin depletion layer",
+            "Thermal runaway caused by excessive forward current",
+            "Photoelectric emission of electrons from the depletion region"
+          ],
+          "correctIndex": 1,
+          "explanation": "Heavy doping produces an extremely narrow depletion region; even a modest reverse voltage creates a huge electric field (~10^6 V/m) that pulls electrons directly from the valence band to the conduction band."
+        },
+        {
+          "id": "semi-d1-q6",
+          "question": "Why is a photodiode always operated in reverse bias rather than forward bias when used to detect optical signals?",
+          "options": [
+            "Photons can only generate electron–hole pairs under reverse bias",
+            "The fractional change in reverse saturation current due to illumination is much larger and easier to detect than the fractional change in large forward current",
+            "Reverse bias reduces the depletion width so more light hits the p-region",
+            "Forward bias destroys the semiconductor band gap"
+          ],
+          "correctIndex": 1,
+          "explanation": "Under reverse bias, the dark current is tiny (minority carriers only), so photo-generated carriers produce a huge proportional increase in current that varies linearly with light intensity."
+        },
+        {
+          "id": "semi-d1-q7",
+          "question": "Why are compound semiconductors like GaAs or GaAsP used to make visible/IR LEDs instead of elemental silicon or germanium?",
+          "options": [
+            "Silicon and germanium cannot form p–n junctions",
+            "GaAs/GaAsP have a direct band gap so electron–hole recombination efficiently emits photons, whereas Si/Ge have indirect band gaps where energy is mostly released as heat",
+            "Silicon has a larger band gap than visible light photons",
+            "Compound semiconductors do not require forward biasing to emit light"
+          ],
+          "correctIndex": 1,
+          "explanation": "In indirect band-gap semiconductors (Si, Ge), radiative recombination requires phonon assistance and is very inefficient; direct band-gap III–V compounds emit photons efficiently."
+        },
+        {
+          "id": "semi-d1-q8",
+          "question": "A solar cell operates without any external bias battery. On a standard diode I–V graph, its characteristic curve lies in the:",
+          "options": [
+            "First quadrant because it consumes electrical power like a forward-biased diode",
+            "Second quadrant because voltage is negative and current is positive",
+            "Third quadrant because it behaves identically to a reverse-biased photodiode",
+            "Fourth quadrant because it supplies electrical power to an external load rather than drawing power"
+          ],
+          "correctIndex": 3,
+          "explanation": "A solar cell generates a forward photovoltage while driving current in the reverse direction through the junction (delivering power to the load), placing its I–V curve in the fourth quadrant."
+        },
+        {
+          "id": "semi-d1-q9",
+          "question": "In a full-wave rectifier circuit with a shunt capacitor filter connected across the load resistor, the primary role of the capacitor is to:",
+          "options": [
+            "Double the peak output voltage above the transformer secondary peak",
+            "Block AC entirely by acting as an open circuit for high-frequency ripples",
+            "Charge rapidly near voltage peaks and discharge slowly through the load between peaks, smoothing out AC ripples",
+            "Convert the rectifier from full-wave operation to half-wave operation"
+          ],
+          "correctIndex": 2,
+          "explanation": "The filter capacitor offers a low-reactance bypass path for AC ripple components and sustains load voltage by discharging slowly during the troughs of the pulsating DC."
+        },
+        {
+          "id": "semi-d1-q10",
+          "question": "According to De Morgan's theorem, an OR gate whose two inputs are each preceded by a NOT gate (a bubbled-input OR gate) is logically equivalent to a:",
+          "options": [
+            "NOR gate",
+            "AND gate",
+            "NAND gate",
+            "XOR gate"
+          ],
+          "correctIndex": 2,
+          "explanation": "By De Morgan's theorem, (NOT A) OR (NOT B) = NOT (A AND B), which is the exact Boolean expression of a NAND gate."
+        }
+      ]
+    }
+  ]
+}
