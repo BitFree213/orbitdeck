@@ -99,6 +99,10 @@
           <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
           <span>Tests</span>
         </button>
+        <button id="navDuel" type="button" data-nav="duel" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="swords" class="w-3.5 h-3.5"></i>
+          <span>Duel</span>
+        </button>
         <button id="navThemes" type="button" data-nav="themes" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
           <i data-lucide="palette" class="w-3.5 h-3.5"></i>
           <span>Themes</span>
@@ -687,6 +691,7 @@
 
 
     <!-- ==================== THEMES VIEW ==================== -->
+    <section id="duelView" class="hidden space-y-6 animate-fade"></section>
     <section id="themesView" class="hidden space-y-8 animate-fade">
       <div class="space-y-1.5 max-w-2xl">
         <h1 class="font-serif-editorial text-2xl sm:text-3xl font-medium tracking-tight">Themes &amp; Appearance</h1>
@@ -858,6 +863,7 @@
     </div><!-- /#appShell -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="./supabase-sync.js" defer></script>
+  <script src="./duel.js" defer></script>
   
   <script src="./app.js" defer></script>
 </body>
