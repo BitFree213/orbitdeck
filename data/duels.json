@@ -135,6 +135,142 @@
           "explanation": "By De Morgan's theorem, (NOT A) OR (NOT B) = NOT (A AND B), which is the exact Boolean expression of a NAND gate."
         }
       ]
+    },
+    {
+"id": "em-waves-theory-duel-1",
+"title": "Electromagnetic Waves — Theory Duel",
+"subject": "Physics",
+"topic": "Electromagnetic Waves",
+"format": "Theoretical MCQ",
+"secondsPerQuestion": 20,
+"scoring": {
+"baseCorrect": 100,
+"maxSpeedBonus": 100,
+"wrongPenalty": -50
+},
+"description": "10 conceptual JEE Main & Advanced questions on displacement current, Maxwell's equations, wave propagation, energy & momentum, and the EM spectrum. Pure theory — no numericals.",
+"questions": [
+{
+"id": "emw-d1-q1",
+"question": "Maxwell's displacement current in the space between the plates of a charging parallel-plate capacitor arises directly from:",
+"options": [
+"Flow of free conduction electrons through the air gap between the plates",
+"A time-varying electric flux between the capacitor plates",
+"A steady, constant electric field maintained across the plates",
+"Magnetic monopoles oscillating inside the dielectric"
+],
+"correctIndex": 1,
+"explanation": "Displacement current is produced by a changing electric flux (I_d = ε₀ dΦ_E/dt) between the plates, even though no real charge carriers cross the gap."
+},
+{
+"id": "emw-d1-q2",
+"question": "Which of the following charge configurations can radiate electromagnetic waves?",
+"options": [
+"A point charge held completely at rest",
+"A point charge moving with constant velocity in a straight line",
+"A point charge undergoing acceleration or oscillation",
+"A steady DC current flowing through an infinitely long straight wire"
+],
+"correctIndex": 2,
+"explanation": "Stationary charges produce only static E-fields and constant-velocity charges produce steady E and B fields; only accelerating (or oscillating) charges radiate self-sustaining EM waves."
+},
+{
+"id": "emw-d1-q3",
+"question": "For a plane electromagnetic wave propagating in free space, how are the electric field vector (E), magnetic field vector (B), and direction of propagation related?",
+"options": [
+"E and B are parallel to each other and perpendicular to propagation, differing in phase by π/2",
+"E and B are mutually perpendicular, oscillate in phase, and the wave propagates along E × B",
+"E is along the direction of propagation while B is perpendicular to it",
+"E and B are mutually perpendicular, oscillate out of phase by π/2, and the wave propagates along B × E"
+],
+"correctIndex": 1,
+"explanation": "EM waves are transverse: E ⊥ B ⊥ propagation direction, both fields reach maxima and zeros together (in phase), and the energy flow (Poynting vector) points along E × B."
+},
+{
+"id": "emw-d1-q4",
+"question": "In a plane electromagnetic wave travelling through vacuum, how is the total energy of the wave distributed between its electric and magnetic fields?",
+"options": [
+"Almost entirely stored in the electric field because E is numerically much larger than B",
+"Almost entirely stored in the magnetic field",
+"Shared equally on average between the electric field and the magnetic field",
+"Alternates completely between zero electric energy and zero magnetic energy out of phase"
+],
+"correctIndex": 2,
+"explanation": "The average electric energy density (u_E) equals the average magnetic energy density (u_B), so the total energy of an EM wave is split 50–50 between E and B."
+},
+{
+"id": "emw-d1-q5",
+"question": "When an electromagnetic wave falls normally on a surface, the radiation pressure exerted on a perfectly reflecting surface compared to a perfectly absorbing surface of the same area is:",
+"options": [
+"Half as large",
+"Equal",
+"Twice as large",
+"Zero, because no energy is absorbed"
+],
+"correctIndex": 2,
+"explanation": "Absorption transfers momentum p = U/c, whereas perfect reflection reverses the wave's momentum, transferring Δp = 2U/c — exactly twice the radiation pressure."
+},
+{
+"id": "emw-d1-q6",
+"question": "Which sequence arranges electromagnetic waves strictly in order of INCREASING frequency?",
+"options": [
+"Gamma rays < X-rays < Ultraviolet < Visible < Infrared < Microwaves < Radio waves",
+"Radio waves < Microwaves < Infrared < Visible < Ultraviolet < X-rays < Gamma rays",
+"Radio waves < Infrared < Microwaves < Visible < Ultraviolet < X-rays < Gamma rays",
+"Microwaves < Radio waves < Infrared < Visible < X-rays < Ultraviolet < Gamma rays"
+],
+"correctIndex": 1,
+"explanation": "From lowest to highest frequency (longest to shortest wavelength): Radio → Microwaves → Infrared → Visible → Ultraviolet → X-rays → Gamma rays."
+},
+{
+"id": "emw-d1-q7",
+"question": "Why are infrared waves commonly called 'heat waves' and play a central role in the natural greenhouse effect?",
+"options": [
+"They are the only EM waves that travel through vacuum",
+"They have the highest frequency in the EM spectrum",
+"Water, CO2, and NH3 molecules in the atmosphere readily absorb infrared radiation, increasing their thermal motion",
+"They are emitted exclusively by radioactive nuclei"
+],
+"correctIndex": 2,
+"explanation": "Infrared radiation emitted by the warm Earth is strongly absorbed by greenhouse gas molecules (H2O, CO2, NH3), trapping thermal energy and keeping the lower atmosphere warm."
+},
+{
+"id": "emw-d1-q8",
+"question": "Why do welders wear special glass goggles or face masks with glass windows while electric-arc welding?",
+"options": [
+"Ordinary glass blocks radio waves emitted by the welding transformer",
+"The welding arc emits intense ultraviolet (UV) radiation, which is strongly absorbed by glass to protect the eyes",
+"Glass converts gamma rays from the arc into visible light",
+"Glass prevents microwaves from heating the welder's face"
+],
+"correctIndex": 1,
+"explanation": "Electric welding arcs produce intense UV rays that can damage the retina and cornea; ordinary glass strongly absorbs UV radiation, shielding the eyes."
+},
+{
+"id": "emw-d1-q9",
+"question": "Which physical origin correctly distinguishes gamma rays from X-rays?",
+"options": [
+"Gamma rays are longitudinal waves while X-rays are transverse waves",
+"Gamma rays originate from transitions within atomic nuclei (radioactive decay), whereas X-rays originate from inner-shell atomic electron transitions or rapid deceleration of high-speed electrons",
+"Gamma rays travel faster than X-rays in vacuum",
+"X-rays are deflected by electric fields whereas gamma rays are not"
+],
+"correctIndex": 1,
+"explanation": "Both are transverse EM waves travelling at speed c in vacuum and unaffected by E/B fields; they are classified by origin — nuclear transitions produce gamma rays, while atomic electron transitions / Bremsstrahlung produce X-rays."
+},
+{
+"id": "emw-d1-q10",
+"question": "Why are microwaves preferred over standard radio waves for radar systems in aircraft navigation?",
+"options": [
+"Microwaves are reflected by the ionosphere back to Earth over long distances",
+"Microwaves have shorter wavelengths, allowing them to be formed into narrow, directional beams with minimal diffraction",
+"Microwaves travel faster than radio waves in air",
+"Microwaves cannot be absorbed by water molecules"
+],
+"correctIndex": 1,
+"explanation": "Shorter wavelengths allow practical-sized radar dishes to focus microwaves into tight, directional beams with very little spreading (diffraction), ideal for pinpointing aircraft."
+}
+]
     }
   ]
 }
