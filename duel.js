@@ -285,7 +285,10 @@
     if (!quiz) return;
 
     const code = genCode();
-    const cleanInvite = (invitedEmail || "").trim().toLowerCase() || null;
+    let cleanInvite = (invitedEmail || "").trim().toLowerCase() || null;
+    if (cleanInvite && !cleanInvite.includes("@")) {
+      cleanInvite = `${cleanInvite}@users.orbitdeck.app`;
+    }
 
     const { data, error } = await sb
       .from("duels")
@@ -571,7 +574,7 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${quizzesHtml || '<p class="text-xs text-muted">Loading duel quizzes...</p>'}</div>
           <form id="duelCreateForm" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
-            <input id="duelOpponentEmail" type="email" placeholder="Opponent's email (optional — or share room link)" class="input-clean flex-1 px-3.5 py-2.5 rounded-xl text-sm" />
+            <input id="duelOpponentEmail" type="text" placeholder="Opponent's username or email (optional)" class="input-clean flex-1 px-3.5 py-2.5 rounded-xl text-sm" />
             <button type="submit" class="btn-primary px-5 py-2.5 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0">
               <i data-lucide="swords" class="w-4 h-4"></i>
               <span>Create Challenge</span>
