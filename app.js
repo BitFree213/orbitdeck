@@ -619,10 +619,16 @@ function renderDeck(filtered) {
   const imgWrap = document.getElementById("backImageWrap");
   const imgEl = document.getElementById("backImage");
   const imgCap = document.getElementById("backImageCaption");
+  const imgBadge = document.getElementById("backImageBadge");
   if (imgWrap && imgEl && imgCap) {
     if (card.image) {
       imgEl.src = card.image;
-      imgCap.innerHTML = formatMath(card.imageCaption || "Laboratory reaction observation");
+      const isDiagram = (card.imageBadge || "").toLowerCase().includes("diagram") || card.image.includes("ray_");
+      imgEl.className = isDiagram
+        ? "w-full max-h-72 object-contain block bg-[#FCFBF8]"
+        : "w-full max-h-60 object-cover block";
+      if (imgBadge) imgBadge.textContent = card.imageBadge || "Lab Observation";
+      imgCap.innerHTML = formatMath(card.imageCaption || "Visual reference");
       imgWrap.classList.remove("hidden");
     } else {
       imgEl.src = "";
@@ -708,7 +714,7 @@ function renderGrid(filtered) {
             <p class="font-medium" style="color: var(--accent);">${formatMath(card.headline)}</p>
             <p class="text-muted">${formatMath(card.explanation)}</p>
             <div class="p-2.5 rounded-lg surface-soft font-chem text-[11px] whitespace-pre-line">${formatMath(card.formula)}</div>
-            ${card.image ? `<figure class="rounded-lg overflow-hidden border border-subtle"><img src="${escapeHtml(card.image)}" alt="Lab observation" class="w-full h-36 object-cover" loading="lazy" /><figcaption class="px-2.5 py-1.5 text-[11px] text-muted">${formatMath(card.imageCaption || "")}</figcaption></figure>` : ""}
+            ${card.image ? `<figure class="rounded-lg overflow-hidden border border-subtle"><img src="${escapeHtml(card.image)}" alt="${escapeHtml(card.imageBadge || "Visual reference")}" class="w-full ${card.image.includes("ray_") ? "h-44 object-contain bg-[#FCFBF8]" : "h-36 object-cover"}" loading="lazy" /><figcaption class="px-2.5 py-1.5 text-[11px] text-muted">${formatMath(card.imageCaption || "")}</figcaption></figure>` : ""}
             <p class="p-2.5 rounded-lg" style="background-color: var(--warning-soft);"><strong style="color: var(--warning);">Trap:</strong> ${formatMath(card.exception)}</p>
           </div>
         </div>
