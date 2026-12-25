@@ -2,6 +2,28 @@
 (function () {
   const SUPABASE_URL = "https://ehcqsvnaczupbmjbtmcz.supabase.co";
   const SUPABASE_KEY = "sb_publishable_jWOpbizaJ-FDwUY0jhgnxw_Sa95xbrU";
+  const SYNTHETIC_DOMAIN = "users.orbitdeck.app";
+
+  function normalizeIdentifier(raw) {
+    const trimmed = String(raw || "").trim().toLowerCase();
+    if (!trimmed) return { error: "Enter a username or email address." };
+    if (trimmed.includes("@")) {
+      return { email: trimmed, username: null, isUsername: false };
+    }
+    if (!/^[a-z0-9._-]{3,24}$/.test(trimmed)) {
+      return { error: "Username must be 3–24 characters (letters, numbers, ., _, -)." };
+    }
+    return { email: `${trimmed}@${SYNTHETIC_DOMAIN}`, username: trimmed, isUsername: true };
+  }
+
+  function getDisplayName(user) {
+    if (!user) return "";
+    if (user.user_metadata && user.user_metadata.username) return user.user_metadata.username;
+    if (user.email && user.email.endsWith(`@${SYNTHETIC_DOMAIN}`)) {
+      return user.email.slice(0, -(SYNTHETIC_DOMAIN.length + 1));
+    }
+    return user.email || "Signed in";
+  }
 
   let sb = null;
   let currentUser = null;
@@ -95,10 +117,10 @@
 
     if (currentUser) {
       if (dot) dot.classList.remove("hidden");
-      if (btnAccount) btnAccount.title = `Signed in as ${currentUser.email}`;
+      if (btnAccount) btnAccount.title = `Signed in as ${getDisplayName(currentUser)}`;
       if (signedOutView) signedOutView.classList.add("hidden");
       if (signedInView) signedInView.classList.remove("hidden");
-      if (emailDisplay) emailDisplay.textContent = currentUser.email || "Signed in";
+      if (emailDisplay) emailDisplay.textContent = getDisplayName(currentUser) || "Signed in";
       if (lastSyncedEl && lastSyncedAt) {
         lastSyncedEl.textContent = `Last synced ${lastSyncedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
       }
@@ -279,12 +301,17 @@
           showModalMessage("Cloud sync library failed to load. Check your internet connection.", true);
           return;
         }
-        const email = (document.getElementById("accountEmailInput")?.value || "").trim();
+        const rawIdent = (document.getElementById("accountEmailInput")?.value || "").trim();
+        const ident = normalizeIdentifier(rawIdent);
         const password = document.getElementById("accountPasswordInput")?.value || "";
         const submitBtn = document.getElementById("btnAccountSubmit");
 
-        if (!email || password.length < 6) {
-          showModalMessage("Enter a valid email and a password of at least 6 characters.", true);
+        if (ident.error) {
+          showModalMessage(ident.error, true);
+          return;
+        }
+        if (password.length < 6) {
+          showModalMessage("Password must be at least 6 characters.", true);
           return;
         }
 
@@ -296,7 +323,7 @@
 
         try {
           if (authMode === "signin") {
-            const { data, error } = await client.auth.signInWithPassword({ email, password });
+            const { data, error } = await client.auth.signInWithPassword({ email: ident.email, password });
             if (error) throw error;
             currentUser = data.user;
             if (passInput) passInput.value = "";
@@ -305,9 +332,12 @@
             closeAccountModal();
           } else {
             const { data, error } = await client.auth.signUp({
-              email,
+              email: ident.email,
               password,
-              options: { emailRedirectTo: "https://bitfree213.github.io/orbitdeck/" }
+              options: {
+                data: ident.username ? { username: ident.username } : {},
+                emailRedirectTo: window.location.origin + window.location.pathname
+              }
             });
             if (error) throw error;
             if (data.session && data.user) {
@@ -317,7 +347,7 @@
               await pullAndMerge(true);
               closeAccountModal();
             } else {
-              showModalMessage("Account created! Check your email to confirm your address, then sign in.", false);
+              showModalMessage(ident.isUsername ? "Account created! Turn off 'Confirm email' in Supabase Auth settings to sign in with usernames immediately." : "Account created! Check your email to confirm your address, then sign in.", false);
               setAuthMode("signin");
             }
           }
@@ -335,14 +365,19 @@
     if (forgotBtn) {
       forgotBtn.addEventListener("click", async () => {
         const client = getClient();
-        const email = (document.getElementById("accountEmailInput")?.value || "").trim();
-        if (!email) {
-          showModalMessage("Enter your email address above first, then click Forgot password.", true);
+        const rawIdent = (document.getElementById("accountEmailInput")?.value || "").trim();
+        const ident = normalizeIdentifier(rawIdent);
+        if (ident.error) {
+          showModalMessage(ident.error, true);
+          return;
+        }
+        if (ident.isUsername) {
+          showModalMessage("Password reset emails are only available for accounts created with an email address.", true);
           return;
         }
         if (!client) return;
         try {
-          const { error } = await client.auth.resetPasswordForEmail(email, {
+          const { error } = await client.auth.resetPasswordForEmail(ident.email, {
             redirectTo: "https://bitfree213.github.io/orbitdeck/"
           });
           if (error) throw error;
@@ -408,5 +443,7 @@
     openModal: openAccountModal,
     getClient,
     getUser: () => currentUser,
+    normalizeIdentifier,
+    getDisplayName,
   };
 })();
